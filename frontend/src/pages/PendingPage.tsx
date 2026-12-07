@@ -32,33 +32,31 @@ export function PendingPage() {
         transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
         className="relative w-full max-w-sm"
       >
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-white/10 bg-white/[0.04]">
-          <Hourglass className="h-7 w-7 text-chrome-300" />
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#1c1c1e]">
+          <Hourglass className="h-7 w-7 text-chrome-300" strokeWidth={1.8} />
         </div>
-        <h1 className="mt-5 text-[24px] font-semibold tracking-[-0.02em] text-white">Доступ ещё не выдан</h1>
-        <p className="mt-2 text-[12.5px] leading-relaxed text-chrome-500">
-          {user ? `Вы в списке «Новые», ${displayName(user)}. ` : "Вы в списке «Новые». "}
-          Администратор назначит роль — и разделы откроются автоматически.
+        <h1 className="mt-5 text-[28px] font-semibold leading-tight tracking-[-0.03em] text-white">
+          Доступ ещё не выдан
+        </h1>
+        <p className="mt-2 text-[15px] leading-snug text-chrome-500">
+          {user ? `${displayName(user)}, вы ` : "Вы "}в списке «Новые». Администратор назначит
+          роль — разделы откроются сами.
         </p>
-
-        <div className="glass mt-6 rounded-3xl p-4 text-left">
-          <p className="text-[9px] font-medium uppercase tracking-[0.24em] text-chrome-600">Что дальше</p>
-          <ol className="mt-2.5 space-y-2 text-[12px] leading-relaxed text-chrome-400">
-            <li>1. Администратор видит вас в разделе «Юзеры → Новые».</li>
-            <li>2. Он нажимает на вас и выдаёт роль.</li>
-            <li>3. Нажмите «Проверить снова» или откройте приложение заново.</li>
-          </ol>
-        </div>
 
         <Button
           full
-          className="mt-5"
+          size="lg"
+          className="mt-6"
           loading={checking}
           icon={<RefreshCw className="h-4 w-4" />}
           onClick={() => void checkAgain()}
         >
           Проверить снова
         </Button>
+
+        <p className="mt-4 text-[13px] leading-snug text-chrome-600">
+          Откройте приложение заново после смены роли.
+        </p>
       </motion.div>
     </div>
   );

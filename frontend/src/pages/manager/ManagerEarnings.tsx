@@ -36,11 +36,10 @@ export function ManagerEarnings() {
   return (
     <div>
       <PageHeader
-        eyebrow="Выплаты"
         title="Начисления"
-        subtitle="Комиссии по сделкам приглашённых менеджеров"
+        subtitle="Комиссии по сделкам"
         right={
-          <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-[11px] font-medium text-chrome-300">
+          <span className="rounded-full bg-white/[0.08] px-3 py-1.5 text-[12px] font-medium text-chrome-300">
             {formatMoney(loadedTotal)}
           </span>
         }
@@ -77,7 +76,7 @@ export function ManagerEarnings() {
               <TransactionCard key={transaction.id} transaction={transaction} showUsers />
             ))}
             <LoadMore hasMore={hasMore} loading={loadingMore} onClick={loadMore} total={total} />
-            <p className="text-center text-[10px] text-chrome-700">
+            <p className="text-center text-[11px] text-chrome-600">
               Показано {formatNumber(items.length)} из {formatNumber(total)}
             </p>
           </>

@@ -13,7 +13,6 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  Badge,
   Button,
   Card,
   Field,
@@ -100,9 +99,8 @@ export function SubmitWork() {
   return (
     <div>
       <PageHeader
-        eyebrow="Новая работа"
         title="Отправить работу"
-        subtitle="Публикация уйдёт в приватный канал от вашего имени"
+        subtitle="Уйдёт в канал от вашего имени"
       />
 
       <motion.div
@@ -113,15 +111,15 @@ export function SubmitWork() {
       >
         <Card className="p-4">
           <Field
-            label="Описание работы"
-            hint={`${descLength}/3500 · минимум 5 символов`}
+            label="Описание"
+            hint={`${descLength}/3500`}
             error={descLength > 0 && descLength < 5 ? "Слишком короткое описание" : null}
           >
             <TextArea
               value={description}
               maxLength={3500}
               onChange={(event) => setDescription(event.target.value)}
-              placeholder="Что за проект, для кого, что сделано. Чем конкретнее — тем полезнее команде."
+              placeholder="Что за проект и что сделано"
               className="min-h-[150px]"
             />
           </Field>
@@ -141,15 +139,14 @@ export function SubmitWork() {
           />
 
           {file ? (
-            <div className="liquid-card overflow-hidden">
+            <div className="liquid-card overflow-hidden rounded-[18px]">
               {previewUrl ? (
-                <div className="relative h-44 w-full overflow-hidden border-b border-white/[0.06] bg-black">
-                  <img src={previewUrl} alt="" className="h-full w-full object-cover opacity-90" />
-                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
+                <div className="relative h-44 w-full overflow-hidden bg-black">
+                  <img src={previewUrl} alt="" className="h-full w-full object-cover" />
                 </div>
               ) : null}
               <div className="flex items-center gap-3 p-3.5">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.04]">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/[0.07]">
                   {file.type.startsWith("image/") ? (
                     <ImageIcon className="h-4 w-4 text-chrome-300" />
                   ) : (
@@ -157,8 +154,8 @@ export function SubmitWork() {
                   )}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[12.5px] font-medium text-chrome-100">{file.name}</p>
-                  <p className="text-[10.5px] text-chrome-600">
+                  <p className="truncate text-[14px] font-medium text-white">{file.name}</p>
+                  <p className="text-[12px] text-chrome-500">
                     {humanSize(file.size)} · {file.type || "файл"}
                   </p>
                 </div>
@@ -166,7 +163,7 @@ export function SubmitWork() {
                   type="button"
                   aria-label="Удалить файл"
                   onClick={() => setFile(null)}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/[0.08] text-chrome-400 transition hover:border-red-400/30 hover:text-red-200"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/[0.07] text-chrome-400 transition active:text-[#ff6961]"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -176,14 +173,14 @@ export function SubmitWork() {
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
-              className="group flex w-full flex-col items-center justify-center rounded-3xl border border-dashed border-white/[0.12] bg-white/[0.012] px-6 py-9 text-center transition hover:border-white/[0.24] hover:bg-white/[0.03]"
+              className="flex w-full flex-col items-center justify-center rounded-[18px] bg-[#1c1c1e] px-6 py-8 text-center transition active:bg-[#232326]"
             >
-              <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-white/[0.08] bg-gradient-to-b from-white/[0.08] to-transparent transition group-hover:scale-105">
-                <UploadCloud className="h-5 w-5 text-chrome-300" />
+              <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-white/[0.07]">
+                <UploadCloud className="h-5 w-5 text-chrome-200" />
               </span>
-              <span className="text-[13px] font-medium text-chrome-100">Прикрепить файл</span>
-              <span className="mt-1 text-[10.5px] leading-relaxed text-chrome-600">
-                Изображение, видео или документ · до {MAX_MB} МБ
+              <span className="text-[15px] font-medium text-white">Прикрепить файл</span>
+              <span className="mt-1 text-[12px] text-chrome-500">
+                Фото, видео или документ · до {MAX_MB} МБ
               </span>
             </button>
           )}
@@ -192,11 +189,11 @@ export function SubmitWork() {
         <Card className="p-4">
           <Field
             label="Ссылка на проект"
-            hint="Необязательно, если прикреплён файл"
+            hint="Если не прикреплён файл"
             error={!linkValid ? "Ссылка должна начинаться с http:// или https://" : null}
           >
             <div className="relative">
-              <Link2 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-chrome-600" />
+              <Link2 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-chrome-500" />
               <TextInput
                 value={link}
                 onChange={(event) => setLink(event.target.value)}
@@ -212,18 +209,18 @@ export function SubmitWork() {
 
         <div
           className={cn(
-            "flex items-center gap-2 rounded-2xl border px-3.5 py-2.5 text-[11px]",
+            "flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-[13px]",
             hasMedia
-              ? "border-emerald-300/15 bg-emerald-400/[0.05] text-emerald-200/80"
-              : "border-white/[0.07] bg-white/[0.02] text-chrome-500",
+              ? "bg-[#30d158]/12 text-[#30d158]"
+              : "bg-[#1c1c1e] text-chrome-500",
           )}
         >
           {hasMedia ? (
-            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
           ) : (
-            <Paperclip className="h-3.5 w-3.5 shrink-0" />
+            <Paperclip className="h-4 w-4 shrink-0" />
           )}
-          {hasMedia ? "Медиа прикреплено — можно отправлять" : "Добавьте файл или ссылку на работу"}
+          {hasMedia ? "Медиа прикреплено" : "Добавьте файл или ссылку"}
         </div>
 
         <Button
@@ -236,15 +233,9 @@ export function SubmitWork() {
           {submitting ? "Публикуем…" : "Отправить в канал"}
         </Button>
 
-        <div className="flex items-start gap-2.5 rounded-2xl border border-white/[0.05] bg-white/[0.012] p-3.5">
-          <Badge tone="outline" className="shrink-0">
-            важно
-          </Badge>
-          <p className="text-[10.5px] leading-relaxed text-chrome-500">
-            Если Telegram недоступен, работа не сохранится — повторите отправку. Проверьте, что бот
-            добавлен администратором в приватный канал.
-          </p>
-        </div>
+        <p className="text-center text-[12px] leading-snug text-chrome-600">
+          Если Telegram недоступен, работа не сохранится.
+        </p>
       </motion.div>
     </div>
   );

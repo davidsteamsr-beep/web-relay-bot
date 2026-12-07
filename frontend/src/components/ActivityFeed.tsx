@@ -86,29 +86,28 @@ export function ActivityFeed({
   className?: string;
 }) {
   return (
-    <div className={cn("space-y-2", className)}>
-      {items.map((item, index) => {
+    <div className={cn("overflow-hidden rounded-[18px] bg-[#1c1c1e]", className)}>
+      {items.map((item) => {
         const Icon = icons[item.action_type] ?? Activity;
         const description = describe(item);
         return (
           <div
             key={item.id}
-            className="flex items-start gap-3 rounded-2xl border border-white/[0.05] bg-white/[0.015] px-3.5 py-3"
-            style={{ animationDelay: `${index * 30}ms` }}
+            className="flex items-start gap-3 border-b border-white/[0.06] px-4 py-3 last:border-b-0"
           >
-            <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/[0.07] bg-gradient-to-b from-white/[0.07] to-transparent">
-              <Icon className="h-3.5 w-3.5 text-chrome-400" />
+            <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/[0.07]">
+              <Icon className="h-4 w-4 text-chrome-300" strokeWidth={1.8} />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-baseline justify-between gap-3">
-                <p className="truncate text-[12.5px] font-medium text-chrome-100">{item.action_title}</p>
-                <span className="shrink-0 text-[10px] text-chrome-600">{relativeTime(item.created_at)}</span>
+                <p className="truncate text-[14px] font-medium text-white">{item.action_title}</p>
+                <span className="shrink-0 text-[12px] text-chrome-500">{relativeTime(item.created_at)}</span>
               </div>
-              <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-chrome-500">
+              <div className="mt-0.5 flex items-center gap-1.5 text-[12.5px] text-chrome-500">
                 {showUser && item.user ? (
                   <>
                     <span className="truncate">{displayName(item.user)}</span>
-                    {description ? <span className="text-chrome-700">·</span> : null}
+                    {description ? <span className="text-chrome-600">·</span> : null}
                   </>
                 ) : null}
                 {description ? <span className="truncate text-chrome-400">{description}</span> : null}

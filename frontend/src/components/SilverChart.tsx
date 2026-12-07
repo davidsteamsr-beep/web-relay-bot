@@ -31,8 +31,8 @@ interface ChartTooltipProps {
 function ChartTooltip({ active, payload, label, money }: ChartTooltipProps) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-xl border border-white/[0.1] bg-[#0d0d0d]/95 px-3 py-2 shadow-xl backdrop-blur">
-      <p className="mb-1 text-[10px] uppercase tracking-[0.14em] text-chrome-500">{label}</p>
+    <div className="rounded-xl bg-[#2c2c2e] px-3 py-2 shadow-xl">
+      <p className="mb-1 text-[11px] text-chrome-500">{label}</p>
       {payload.map((entry, index) => (
         <p key={index} className="text-[12px] font-medium text-white">
           <span className="text-chrome-500">{entry.name}: </span>
@@ -66,6 +66,16 @@ export function SilverChart({
   const secondaryGradientId = `${gradientId}-secondary`;
   const empty = !data.length || data.every((point) => !point[primaryKey] && !(secondaryKey && point[secondaryKey]));
 
+  if (empty) {
+    return (
+      <div className="flex items-center justify-center py-6">
+        <span className="rounded-full bg-[#1c1c1e] px-3 py-1.5 text-[12px] text-chrome-500">
+          Пока нет данных
+        </span>
+      </div>
+    );
+  }
+
   const commonAxes = (
     <>
       <CartesianGrid vertical={false} stroke="rgba(255,255,255,0.05)" strokeDasharray="3 6" />
@@ -86,13 +96,6 @@ export function SilverChart({
 
   return (
     <div className="relative" style={{ height }}>
-      {empty ? (
-        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
-          <span className="rounded-full border border-white/[0.07] bg-black/40 px-3 py-1 text-[10.5px] text-chrome-500">
-            Пока нет данных за период
-          </span>
-        </div>
-      ) : null}
       <ResponsiveContainer width="100%" height="100%">
         {type === "area" ? (
           <AreaChart data={data} margin={{ top: 8, right: 2, bottom: 0, left: 0 }}>

@@ -33,16 +33,16 @@ type ButtonVariant = "metal" | "ghost" | "danger" | "plain";
 type ButtonSize = "sm" | "md" | "lg";
 
 const buttonSizes: Record<ButtonSize, string> = {
-  sm: "h-9 rounded-xl px-3 text-[13px]",
-  md: "h-11 rounded-2xl px-4 text-sm",
-  lg: "h-12 rounded-2xl px-5 text-[15px]",
+  sm: "h-9 rounded-[10px] px-3.5 text-[13px]",
+  md: "h-11 rounded-xl px-4 text-[15px]",
+  lg: "h-[50px] rounded-[14px] px-5 text-[16px]",
 };
 
 const buttonVariants: Record<ButtonVariant, string> = {
   metal: "btn-metal",
   ghost: "btn-ghost",
   danger:
-    "inline-flex items-center justify-center gap-2 rounded-2xl border border-red-400/20 bg-red-500/[0.06] text-red-200/90 transition hover:border-red-400/35 hover:bg-red-500/10 active:scale-[0.985]",
+    "inline-flex items-center justify-center gap-2 rounded-xl bg-[#ff453a]/12 text-[#ff6961] transition hover:bg-[#ff453a]/18 active:scale-[0.98]",
   plain: "inline-flex items-center justify-center gap-2 text-chrome-300 transition hover:text-white",
 };
 
@@ -105,7 +105,7 @@ export function IconButton({
         rest.onClick?.(event);
       }}
       className={cn(
-        "inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.035] text-chrome-300 transition hover:border-white/20 hover:bg-white/[0.07] hover:text-white active:scale-95 disabled:opacity-40",
+        "inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.08] text-chrome-200 transition hover:bg-white/[0.14] hover:text-white active:scale-95 disabled:opacity-40",
         className,
       )}
     >
@@ -140,19 +140,19 @@ export function Card({
 export function Brand({ compact = false }: { compact?: boolean }) {
   return (
     <div className="flex items-center gap-2.5">
-      <div className="relative h-8 w-8 overflow-hidden rounded-full bg-[radial-gradient(circle_at_32%_26%,#ffffff,#c9c9c9_26%,#4a4a4a_62%,#050505_100%)] shadow-[inset_-4px_-6px_12px_rgba(0,0,0,0.7),inset_3px_2px_8px_rgba(255,255,255,0.5),0_4px_14px_rgba(0,0,0,0.6)]">
-        <span className="absolute left-1 top-1 h-2 w-3 rounded-full bg-white/70 blur-[2px]" />
-      </div>
-      <div className="leading-none">
-        <p className={cn("chrome-text font-semibold tracking-[0.16em]", compact ? "text-[12px]" : "text-sm")}>
-          WEB RELAY
-        </p>
-        {!compact ? (
-          <p className="mt-1 text-[8px] font-medium uppercase tracking-[0.34em] text-chrome-600">
-            creative agency
-          </p>
-        ) : null}
-      </div>
+      <img
+        src={`${import.meta.env.BASE_URL}favicon.svg`}
+        alt=""
+        className="h-8 w-8 rounded-[9px] ring-1 ring-white/10"
+      />
+      <p
+        className={cn(
+          "font-semibold tracking-[-0.01em] text-white",
+          compact ? "text-[13px]" : "text-[16px]",
+        )}
+      >
+        web relay
+      </p>
     </div>
   );
 }
@@ -162,6 +162,7 @@ export function PageHeader({
   title,
   subtitle,
   onBack,
+  backLabel = "Назад",
   right,
   className,
 }: {
@@ -169,22 +170,30 @@ export function PageHeader({
   title: string;
   subtitle?: string;
   onBack?: () => void;
+  backLabel?: string;
   right?: ReactNode;
   className?: string;
 }) {
   return (
-    <header className={cn("mb-5 flex items-start gap-3", className)}>
+    <header className={cn("mb-5", className)}>
       {onBack ? (
-        <IconButton label="Назад" onClick={onBack} className="mt-0.5 shrink-0">
-          <ChevronDown className="h-4 w-4 rotate-90" />
-        </IconButton>
+        <button
+          type="button"
+          onClick={onBack}
+          className="-ml-1 mb-2 flex items-center gap-0.5 text-[16px] font-medium text-white/90 transition active:opacity-60"
+        >
+          <ChevronDown className="h-[18px] w-[18px] rotate-90" strokeWidth={2.4} />
+          {backLabel}
+        </button>
       ) : null}
-      <div className="min-w-0 flex-1">
-        {eyebrow ? <p className="label-caps mb-1.5">{eyebrow}</p> : null}
-        <h1 className="text-[26px] font-semibold leading-[1.1] tracking-[-0.035em] text-white">{title}</h1>
-        {subtitle ? <p className="mt-1.5 text-[13px] leading-relaxed text-chrome-500">{subtitle}</p> : null}
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          {eyebrow ? <p className="label-caps mb-1">{eyebrow}</p> : null}
+          <h1 className="text-[34px] font-bold leading-[1.06] tracking-[-0.03em] text-white">{title}</h1>
+          {subtitle ? <p className="mt-1.5 text-[15px] leading-snug text-chrome-500">{subtitle}</p> : null}
+        </div>
+        {right ? <div className="mt-1 shrink-0">{right}</div> : null}
       </div>
-      {right ? <div className="shrink-0">{right}</div> : null}
     </header>
   );
 }
@@ -199,8 +208,8 @@ export function SectionHeader({
   className?: string;
 }) {
   return (
-    <div className={cn("mb-3 flex items-center justify-between gap-3", className)}>
-      <h2 className="text-[13px] font-semibold tracking-[-0.01em] text-chrome-100">{title}</h2>
+    <div className={cn("mb-2 flex items-center justify-between gap-3 px-1", className)}>
+      <h2 className="text-[12px] font-semibold uppercase tracking-[0.06em] text-chrome-500">{title}</h2>
       {action}
     </div>
   );
@@ -211,13 +220,12 @@ export function SectionHeader({
 type BadgeTone = "neutral" | "silver" | "success" | "warn" | "danger" | "outline";
 
 const badgeTones: Record<BadgeTone, string> = {
-  neutral: "border-white/[0.08] bg-white/[0.04] text-chrome-300",
-  silver:
-    "border-white/20 bg-gradient-to-b from-white/15 to-white/[0.04] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.15)]",
-  success: "border-emerald-300/15 bg-emerald-400/[0.08] text-emerald-200/90",
-  warn: "border-amber-300/15 bg-amber-400/[0.07] text-amber-200/85",
-  danger: "border-red-400/20 bg-red-500/[0.08] text-red-200/90",
-  outline: "border-white/[0.12] bg-transparent text-chrome-400",
+  neutral: "bg-white/[0.08] text-chrome-200",
+  silver: "bg-white/[0.14] text-white",
+  success: "bg-[#30d158]/15 text-[#30d158]",
+  warn: "bg-[#ffd60a]/15 text-[#ffd60a]",
+  danger: "bg-[#ff453a]/15 text-[#ff6961]",
+  outline: "border border-white/[0.12] text-chrome-400",
 };
 
 export function Badge({
@@ -234,12 +242,12 @@ export function Badge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-medium tracking-[0.02em]",
+        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-[3px] text-[11px] font-semibold tracking-[-0.01em]",
         badgeTones[tone],
         className,
       )}
     >
-      {dot ? <span className="h-1 w-1 rounded-full bg-current opacity-80" /> : null}
+      {dot ? <span className="h-1.5 w-1.5 rounded-full bg-current" /> : null}
       {children}
     </span>
   );
@@ -273,6 +281,7 @@ const avatarSizes = {
   md: "h-12 w-12 text-[13px]",
   lg: "h-16 w-16 text-lg",
   xl: "h-20 w-20 text-xl",
+  "2xl": "h-[88px] w-[88px] text-[26px]",
 };
 
 export function Avatar({
@@ -289,26 +298,24 @@ export function Avatar({
   return (
     <div
       className={cn(
-        "relative shrink-0 rounded-full bg-gradient-to-br from-white/70 via-white/10 to-white/40 p-[1px]",
+        "relative shrink-0 overflow-hidden rounded-full bg-[#3a3a3c] ring-1 ring-white/10",
         avatarSizes[size],
         className,
       )}
     >
-      <div className="relative h-full w-full overflow-hidden rounded-full bg-graphite">
-        {photo && !failed ? (
-          <img
-            src={photo}
-            alt=""
-            loading="lazy"
-            onError={() => setFailed(true)}
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center bg-[radial-gradient(circle_at_30%_20%,rgba(255,255,255,0.14),rgba(20,20,20,1)_70%)] font-semibold tracking-wide text-chrome-200">
-            {initials(user)}
-          </div>
-        )}
-      </div>
+      {photo && !failed ? (
+        <img
+          src={photo}
+          alt=""
+          loading="lazy"
+          onError={() => setFailed(true)}
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        <div className="flex h-full w-full items-center justify-center font-semibold tracking-wide text-chrome-300">
+          {initials(user)}
+        </div>
+      )}
     </div>
   );
 }
@@ -340,20 +347,20 @@ export function StatCard({
       onClick={onClick}
       className={cn(
         "liquid-card group p-4",
-        onClick && "cursor-pointer transition hover:border-white/[0.16] active:scale-[0.99]",
+        onClick && "cursor-pointer transition duration-200 hover:bg-[#232326] active:scale-[0.985]",
         className,
       )}
     >
       <div className="flex items-start justify-between gap-2">
-        <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-chrome-500">{label}</p>
+        <p className="text-[13px] font-medium text-chrome-500">{label}</p>
         {Icon ? (
-          <span className="flex h-7 w-7 items-center justify-center rounded-full border border-white/[0.06] bg-white/[0.03] text-chrome-500 transition group-hover:text-chrome-200">
-            <Icon className="h-3.5 w-3.5" />
+          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/[0.06] text-chrome-400 transition group-hover:text-chrome-200">
+            <Icon className="h-[15px] w-[15px]" strokeWidth={1.9} />
           </span>
         ) : null}
       </div>
-      <p className="stat-value mt-3 text-[26px] leading-none">{value}</p>
-      {hint ? <p className="mt-2 text-[11px] leading-snug text-chrome-500">{hint}</p> : null}
+      <p className="stat-value mt-2.5 text-[30px] leading-none">{value}</p>
+      {hint ? <p className="mt-1.5 truncate text-[12px] leading-snug text-chrome-500">{hint}</p> : null}
     </motion.div>
   );
 }
@@ -371,11 +378,11 @@ export function MetricRow({
 }) {
   return (
     <div className="flex items-center justify-between gap-3 py-3">
-      <div className="flex min-w-0 items-center gap-2.5 text-[12.5px] text-chrome-400">
-        {Icon ? <Icon className="h-3.5 w-3.5 shrink-0 text-chrome-600" /> : null}
+      <div className="flex min-w-0 items-center gap-2.5 text-[14px] text-chrome-400">
+        {Icon ? <Icon className="h-4 w-4 shrink-0 text-chrome-500" strokeWidth={1.8} /> : null}
         <span className="truncate">{label}</span>
       </div>
-      <div className="flex shrink-0 items-center gap-2 text-[13px] font-medium text-chrome-100">
+      <div className="flex shrink-0 items-center gap-2 text-[14px] font-medium text-white">
         {value}
         {trailing}
       </div>
@@ -400,12 +407,12 @@ export function Field({
 }) {
   return (
     <label className={cn("block", className)}>
-      {label ? <span className="mb-2 block text-[12px] font-medium text-chrome-300">{label}</span> : null}
+      {label ? <span className="mb-2 block text-[13px] font-medium text-chrome-300">{label}</span> : null}
       {children}
       {error ? (
-        <span className="mt-1.5 block text-[11px] text-red-300/90">{error}</span>
+        <span className="mt-1.5 block text-[12px] text-[#ff6961]">{error}</span>
       ) : hint ? (
-        <span className="mt-1.5 block text-[11px] leading-relaxed text-chrome-600">{hint}</span>
+        <span className="mt-1.5 block text-[12px] leading-snug text-chrome-600">{hint}</span>
       ) : null}
     </label>
   );
@@ -448,8 +455,8 @@ export function Toggle({
   return (
     <div className="flex items-center justify-between gap-4">
       <div className="min-w-0">
-        <p className="text-[13px] font-medium text-chrome-100">{label}</p>
-        {description ? <p className="mt-0.5 text-[11px] leading-relaxed text-chrome-600">{description}</p> : null}
+        <p className="text-[15px] font-medium text-white">{label}</p>
+        {description ? <p className="mt-0.5 text-[12px] leading-snug text-chrome-500">{description}</p> : null}
       </div>
       <button
         type="button"
@@ -460,18 +467,16 @@ export function Toggle({
           onChange(!checked);
         }}
         className={cn(
-          "relative h-7 w-12 shrink-0 rounded-full border transition-colors duration-300",
-          checked
-            ? "border-white/20 bg-gradient-to-r from-white/70 to-white/30"
-            : "border-white/10 bg-white/[0.05]",
+          "relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors duration-200",
+          checked ? "bg-[#30d158]" : "bg-[#39393d]",
         )}
       >
         <motion.span
           layout
           transition={{ type: "spring", stiffness: 500, damping: 32 }}
           className={cn(
-            "absolute top-1/2 h-5 w-5 -translate-y-1/2 rounded-full shadow-md",
-            checked ? "left-[24px] bg-white" : "left-[3px] bg-chrome-500",
+            "absolute top-[2px] h-[27px] w-[27px] rounded-full bg-white shadow-[0_2px_6px_rgba(0,0,0,0.35)]",
+            checked ? "left-[22px]" : "left-[2px]",
           )}
         />
       </button>
@@ -492,21 +497,21 @@ export function SearchInput({
 }) {
   return (
     <div className={cn("relative", className)}>
-      <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-chrome-600" />
+      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-chrome-500" />
       <input
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
-        className="input-dark h-11 py-0 pl-10 pr-10 text-[13px]"
+        className="input-dark h-10 py-0 pl-9 pr-9 text-[15px]"
       />
       {value ? (
         <button
           type="button"
           aria-label="Очистить"
           onClick={() => onChange("")}
-          className="absolute right-2.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-chrome-500 transition hover:bg-white/5 hover:text-white"
+          className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-chrome-500 transition hover:text-white"
         >
-          <X className="h-3.5 w-3.5" />
+          <X className="h-4 w-4" />
         </button>
       ) : null}
     </div>
@@ -527,7 +532,7 @@ export function Segmented<T extends string>({
   return (
     <div
       className={cn(
-        "no-scrollbar flex gap-1 overflow-x-auto rounded-2xl border border-white/[0.07] bg-white/[0.025] p-1",
+        "no-scrollbar flex gap-1.5 overflow-x-auto",
         className,
       )}
     >
@@ -542,15 +547,15 @@ export function Segmented<T extends string>({
               onChange(option.value);
             }}
             className={cn(
-              "relative flex-1 whitespace-nowrap rounded-xl px-3 py-2 text-[12px] font-medium transition",
+              "relative shrink-0 whitespace-nowrap rounded-full px-3.5 py-[7px] text-[13px] font-medium transition",
               active
-                ? "bg-gradient-to-b from-white/[0.16] to-white/[0.05] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]"
-                : "text-chrome-500 hover:text-chrome-200",
+                ? "bg-white text-black"
+                : "bg-[#1c1c1e] text-chrome-400 hover:text-white",
             )}
           >
             {option.label}
             {typeof option.count === "number" ? (
-              <span className={cn("ml-1.5 text-[10px]", active ? "text-chrome-300" : "text-chrome-600")}>
+              <span className={cn("ml-1.5 text-[11px]", active ? "text-black/55" : "text-chrome-600")}>
                 {option.count}
               </span>
             ) : null}
@@ -578,10 +583,10 @@ export function FilterChip({
         onClick();
       }}
       className={cn(
-        "shrink-0 rounded-full border px-3.5 py-1.5 text-[11.5px] font-medium transition",
+        "shrink-0 rounded-full px-3.5 py-[7px] text-[13px] font-medium transition",
         active
-          ? "border-white/20 bg-white/10 text-white"
-          : "border-white/[0.07] bg-transparent text-chrome-500 hover:border-white/15 hover:text-chrome-200",
+          ? "bg-white text-black"
+          : "bg-[#1c1c1e] text-chrome-400 hover:text-white",
       )}
     >
       {children}
@@ -592,7 +597,7 @@ export function FilterChip({
 export function CopyField({
   value,
   label,
-  emptyHint = "Ссылка недоступна — задайте BOT_USERNAME в конфигурации",
+  emptyHint = "Ссылка появится после настройки бота",
   className,
 }: {
   value: string;
@@ -628,27 +633,28 @@ export function CopyField({
   };
 
   return (
-    <div className={cn("rounded-2xl border border-white/[0.08] bg-white/[0.025] p-3", className)}>
-      {label ? <p className="label-caps mb-2">{label}</p> : null}
-      <div className="flex items-center gap-2">
-        <p className={cn("min-w-0 flex-1 truncate font-mono text-[11.5px]", value ? "text-chrome-200" : "text-chrome-600")}>
-          {value || emptyHint}
-        </p>
-        <button
-          type="button"
-          onClick={copy}
-          disabled={!value}
-          className={cn(
-            "flex h-8 shrink-0 items-center gap-1.5 rounded-xl border px-2.5 text-[10.5px] font-medium transition",
-            copied
-              ? "border-emerald-300/20 bg-emerald-400/10 text-emerald-200"
-              : "border-white/[0.1] bg-white/[0.04] text-chrome-300 hover:border-white/25 hover:text-white",
-          )}
-        >
-          {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-          {copied ? "Готово" : "Копировать"}
-        </button>
-      </div>
+    <div className={cn("rounded-[14px] bg-[#1c1c1e] px-3.5 py-2.5", className)}>
+      {label ? <p className="mb-1 text-[12px] text-chrome-500">{label}</p> : null}
+      {value ? (
+        <div className="flex items-center gap-2">
+          <p className="min-w-0 flex-1 truncate text-[14px] text-chrome-100">{value}</p>
+          <button
+            type="button"
+            onClick={copy}
+            className={cn(
+              "flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12px] font-semibold transition active:scale-95",
+              copied
+                ? "bg-[#30d158]/15 text-[#30d158]"
+                : "bg-white text-black",
+            )}
+          >
+            {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+            {copied ? "Готово" : "Копировать"}
+          </button>
+        </div>
+      ) : (
+        <p className="text-[13px] leading-snug text-chrome-600">{emptyHint}</p>
+      )}
     </div>
   );
 }
@@ -695,15 +701,15 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center rounded-3xl border border-dashed border-white/[0.08] bg-white/[0.012] px-6 py-10 text-center",
+        "flex flex-col items-center justify-center px-6 py-12 text-center",
         className,
       )}
     >
-      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-white/[0.08] bg-white/[0.03]">
-        <Icon className="h-5 w-5 text-chrome-500" />
+      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-[#1c1c1e]">
+        <Icon className="h-6 w-6 text-chrome-500" strokeWidth={1.7} />
       </div>
-      <p className="text-[14px] font-medium text-chrome-100">{title}</p>
-      {description ? <p className="mt-1.5 max-w-[280px] text-[12px] leading-relaxed text-chrome-500">{description}</p> : null}
+      <p className="text-[16px] font-semibold text-chrome-100">{title}</p>
+      {description ? <p className="mt-1.5 max-w-[270px] text-[13px] leading-snug text-chrome-500">{description}</p> : null}
       {action ? <div className="mt-5">{action}</div> : null}
     </div>
   );
@@ -803,19 +809,19 @@ export function Sheet({
             exit={{ y: "100%" }}
             transition={{ type: "spring", stiffness: 380, damping: 34 }}
             className={cn(
-              "glass relative flex max-h-[91dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] border-b-0 pb-[env(safe-area-inset-bottom)]",
+              "glass relative flex max-h-[91dvh] w-full max-w-[440px] flex-col overflow-hidden rounded-t-[22px] border-x-0 border-b-0 pb-[env(safe-area-inset-bottom)]",
               className,
             )}
           >
-            <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-white/20" />
-            <div className="flex items-start justify-between gap-4 px-5 pb-4 pt-4">
+            <div className="mx-auto mt-2 h-1 w-9 rounded-full bg-white/25" />
+            <div className="flex items-start justify-between gap-4 px-5 pb-4 pt-3.5">
               <div className="min-w-0">
-                <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-white">{title}</h2>
+                <h2 className="text-[20px] font-semibold tracking-[-0.02em] text-white">{title}</h2>
                 {description ? (
-                  <p className="mt-1 text-[12px] leading-relaxed text-chrome-500">{description}</p>
+                  <p className="mt-1 text-[13px] leading-snug text-chrome-500">{description}</p>
                 ) : null}
               </div>
-              <IconButton label="Закрыть" onClick={onClose} className="-mr-1 -mt-1 h-9 w-9 shrink-0">
+              <IconButton label="Закрыть" onClick={onClose} className="-mr-1 -mt-1 shrink-0">
                 <X className="h-4 w-4" />
               </IconButton>
             </div>
@@ -871,10 +877,9 @@ export function ConfirmSheet({
         </div>
       }
     >
-      <div className="flex items-center gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-3.5 text-[12px] leading-relaxed text-chrome-400">
-        <span className="h-8 w-1 shrink-0 rounded-full bg-gradient-to-b from-white/70 to-white/10" />
-        Действие будет записано в журнал активности. Его увидят все администраторы.
-      </div>
+      <p className="pb-2 text-[13px] leading-snug text-chrome-500">
+        Действие сохранится в журнале.
+      </p>
     </Sheet>
   );
 }

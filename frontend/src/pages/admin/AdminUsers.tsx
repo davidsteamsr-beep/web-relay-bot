@@ -7,7 +7,6 @@ import {
   EmptyState,
   ErrorState,
   Field,
-  IconButton,
   ListSkeleton,
   LoadMore,
   PageHeader,
@@ -18,7 +17,7 @@ import {
 } from "../../components/ui";
 import { api, extractErrorMessage } from "../../lib/api";
 import type { Role } from "../../lib/types";
-import { displayName, formatNumber } from "../../lib/format";
+import { displayName, formatNumber, plural } from "../../lib/format";
 import { haptic } from "../../lib/telegram";
 import { useDebounced } from "../../lib/useApi";
 import { usePaged } from "../../lib/usePaged";
@@ -35,9 +34,9 @@ const roleOptions: Array<{ value: RoleFilter; label: string }> = [
 ];
 
 const emptyDescriptions: Record<RoleFilter, string> = {
-  NEW: "Сюда попадают новые подписчики канала и все, кто запустил бота. Остальных добавьте по @username — роль выдадите в карточке.",
-  ALL: "Попробуйте изменить запрос. Новые пользователи появляются, когда подписываются на канал или запускают бота.",
-  ADMIN: "Администраторов пока нет — назначьте роль в карточке пользователя.",
+  NEW: "Новые подписчики канала и все, кто запустил бота, попадают сюда сами. Остальных добавьте по @username.",
+  ALL: "Никого не нашли. Новые люди появляются, когда подписываются на канал или запускают бота.",
+  ADMIN: "Администраторов пока нет.",
   MANAGER: "Менеджеров пока нет.",
   EXECUTOR: "Исполнителей пока нет.",
 };
@@ -95,40 +94,37 @@ export function AdminUsers() {
   return (
     <div>
       <PageHeader
-        eyebrow="Команда"
         title="Пользователи"
-        subtitle="Роли, доступ и реферальные связи"
+        subtitle={plural(total, "человек", "человека", "человек")}
         right={
-          <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-[11px] font-medium text-chrome-300">
-            {formatNumber(total)}
-          </span>
+          <button
+            type="button"
+            aria-label="Добавить в «Новые»"
+            onClick={() => {
+              haptic("light");
+              setAddOpen(true);
+            }}
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-black transition active:scale-95"
+          >
+            <Plus className="h-[18px] w-[18px]" strokeWidth={2.6} />
+          </button>
         }
       />
 
-      <div className="space-y-3">
+      <div className="space-y-2.5">
         <SearchInput
           value={search}
           onChange={setSearch}
-          placeholder="Имя, @username или Telegram ID"
+          placeholder="Имя, @username или ID"
         />
-        <div className="flex items-center gap-2">
-          <Segmented
-            className="min-w-0 flex-1"
-            options={roleOptions}
-            value={role}
-            onChange={setRole}
-          />
-          <IconButton
-            label="Добавить в «Новые»"
-            onClick={() => setAddOpen(true)}
-            className="shrink-0"
-          >
-            <Plus className="h-4 w-4" />
-          </IconButton>
-        </div>
+        <Segmented
+          options={roleOptions}
+          value={role}
+          onChange={setRole}
+        />
       </div>
 
-      <div className="mt-4 space-y-2.5">
+      <div className="mt-3 space-y-2">
         {loading ? (
           <ListSkeleton rows={6} />
         ) : error ? (
@@ -168,17 +164,17 @@ export function AdminUsers() {
       <Sheet
         open={addOpen}
         onClose={closeAdd}
-        title="Добавить в «Новые»"
-        description="Человек появится в списке без доступа. Роль выдадите в его карточке."
+        title="Добавить человека"
+        description="Появится в «Новых» без доступа. Роль выдадите в карточке."
         footer={
-          <Button full loading={creating} onClick={() => void addUser()}>
+          <Button full size="lg" loading={creating} onClick={() => void addUser()}>
             Добавить
           </Button>
         }
       >
         <Field
           label="Telegram-юзернейм"
-          hint="Например @username. Когда человек откроет бота, профиль сам привяжется к его аккаунту."
+          hint="Например @username. Когда человек откроет бота, профиль привяжется сам."
           error={formError}
         >
           <TextInput

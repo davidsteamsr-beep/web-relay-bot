@@ -50,7 +50,7 @@ export function AdminSettings() {
   if (loading && !data) {
     return (
       <div>
-        <PageHeader eyebrow="Конфигурация" title="Настройки" />
+        <PageHeader title="Настройки" />
         <div className="flex justify-center py-16">
           <Spinner className="h-6 w-6" />
         </div>
@@ -61,7 +61,7 @@ export function AdminSettings() {
   if (error || !data) {
     return (
       <div>
-        <PageHeader eyebrow="Конфигурация" title="Настройки" />
+        <PageHeader title="Настройки" />
         <ErrorState message={error ?? "Не удалось загрузить настройки"} onRetry={refresh} />
       </div>
     );
@@ -69,22 +69,18 @@ export function AdminSettings() {
 
   return (
     <div>
-      <PageHeader
-        eyebrow="Конфигурация"
-        title="Настройки"
-        subtitle="Параметры реферальной программы и окружения"
-      />
+      <PageHeader title="Настройки" subtitle="Ставка и окружение" />
 
       <Card className="p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl border border-white/[0.08] bg-gradient-to-b from-white/[0.1] to-transparent">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.07]">
               <Percent className="h-4 w-4 text-chrome-200" />
             </span>
             <div>
-              <p className="text-[13px] font-medium text-white">Реферальная ставка</p>
-              <p className="mt-0.5 text-[10.5px] text-chrome-600">
-                Максимум {formatPercent(data.max_referral_percent)} — ограничение на уровне сервера
+              <p className="text-[15px] font-medium text-white">Реферальная ставка</p>
+              <p className="mt-0.5 text-[12px] text-chrome-500">
+                Максимум {formatPercent(data.max_referral_percent)}
               </p>
             </div>
           </div>
@@ -146,7 +142,7 @@ export function AdminSettings() {
 
       <section className="mt-5">
         <SectionHeader title="Окружение" />
-        <Card className="divide-y divide-white/[0.05] p-1.5">
+        <Card className="divide-y divide-white/[0.06] p-1.5">
           <SettingRow
             icon={Bot}
             label="Telegram-бот"
@@ -168,15 +164,14 @@ export function AdminSettings() {
         </Card>
       </section>
 
-      <div className="mt-5 flex items-start gap-2.5 rounded-2xl border border-white/[0.06] bg-white/[0.015] p-3.5">
+      <div className="mt-5 flex items-start gap-2.5 rounded-2xl bg-white/[0.04] p-3.5">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-chrome-500" />
-        <p className="text-[10.5px] leading-relaxed text-chrome-500">
-          Бот, канал и ADMIN_IDS задаются переменными окружения на сервере. Ставка хранится в базе
-          данных и применяется ко всем новым начислениям. Все изменения записываются в журнал.
+        <p className="text-[12px] leading-snug text-chrome-500">
+          Бот, канал и ADMIN_IDS задаются на сервере. Ставка применяется к новым начислениям.
         </p>
       </div>
 
-      <div className="mt-3 flex items-center justify-center gap-1.5 text-[9px] uppercase tracking-[0.24em] text-chrome-700">
+      <div className="mt-6 flex items-center justify-center gap-1.5 text-[10px] uppercase tracking-[0.18em] text-chrome-700">
         <ShieldCheck className="h-3 w-3" />
         server-side validation
       </div>
@@ -197,13 +192,13 @@ function SettingRow({
 }) {
   return (
     <div className="flex items-center gap-3 px-2.5 py-3">
-      <Icon className="h-4 w-4 shrink-0 text-chrome-600" />
-      <p className="flex-1 text-[12.5px] text-chrome-300">{label}</p>
+      <Icon className="h-[18px] w-[18px] shrink-0 text-chrome-500" strokeWidth={1.8} />
+      <p className="flex-1 text-[15px] text-white">{label}</p>
       <p
         className={
           warning
-            ? "max-w-[55%] truncate text-[11.5px] font-medium text-amber-200/80"
-            : "max-w-[55%] truncate text-[11.5px] font-medium text-chrome-200"
+            ? "max-w-[55%] truncate text-[13px] font-medium text-[#ffd60a]"
+            : "max-w-[55%] truncate text-[13px] font-medium text-chrome-400"
         }
       >
         {value}

@@ -4,8 +4,10 @@ import {
   Ban,
   ChevronRight,
   CircleDollarSign,
+  Ellipsis,
   Images,
   Link2,
+  Send,
   ShieldCheck,
   Trash2,
   UserPlus,
@@ -23,30 +25,26 @@ import {
   Avatar,
   Badge,
   Button,
-  Card,
   ConfirmSheet,
   CopyField,
   EmptyState,
   ErrorState,
-  IconButton,
   ListSkeleton,
   LoadMore,
-  PageHeader,
   RoleBadge,
-  SectionHeader,
   Sheet,
 } from "../../components/ui";
 import { api, extractErrorMessage } from "../../lib/api";
-import { cn } from "../../lib/cn";
 import {
   displayName,
   formatDate,
   formatFullDate,
   formatMoney,
   formatNumber,
-  plural,
+  relativeTime,
   roleLabel,
 } from "../../lib/format";
+import { openTelegramLink } from "../../lib/telegram";
 import type { Role } from "../../lib/types";
 import { useApi } from "../../lib/useApi";
 import { usePaged } from "../../lib/usePaged";
@@ -58,11 +56,18 @@ type DetailTab = "invited" | "earned" | "works" | "journal";
 const roles: Role[] = ["NEW", "MANAGER", "EXECUTOR", "ADMIN"];
 
 const roleDescriptions: Record<Role, string> = {
-  NEW: "Без доступа: видит только экран ожидания",
-  MANAGER: "Реферальная ссылка, приглашённые, начисления",
-  EXECUTOR: "Отправка работ в канал, свои публикации",
-  ADMIN: "Полный доступ: пользователи, работы, рефералы, настройки",
+  NEW: "Без доступа — только экран ожидания",
+  MANAGER: "Реферальная ссылка и начисления",
+  EXECUTOR: "Работы в канал и статистика",
+  ADMIN: "Полный доступ ко всем разделам",
 };
+
+const tabs: Array<{ value: DetailTab; label: string }> = [
+  { value: "invited", label: "Приглашённые" },
+  { value: "earned", label: "Начисления" },
+  { value: "works", label: "Работы" },
+  { value: "journal", label: "Журнал" },
+];
 
 export function AdminUserDetail() {
   const params = useParams();
@@ -78,6 +83,7 @@ export function AdminUserDetail() {
   const [tab, setTab] = useState<DetailTab>("invited");
   const [savingRole, setSavingRole] = useState<Role | null>(null);
   const [roleSheetOpen, setRoleSheetOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [blocking, setBlocking] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -116,6 +122,7 @@ export function AdminUserDetail() {
       const updated = await api.updateUser(data.id, { is_blocked: !data.is_blocked });
       setData(updated);
       toast.success(updated.is_blocked ? "Пользователь заблокирован" : "Доступ восстановлен");
+      setMoreOpen(false);
     } catch (reason) {
       toast.error("Не удалось изменить статус", extractErrorMessage(reason));
     } finally {
@@ -137,10 +144,16 @@ export function AdminUserDetail() {
     }
   };
 
+  const writeToUser = () => {
+    if (!data) return;
+    if (data.username) openTelegramLink(`https://t.me/${data.username}`);
+    else toast.info("Нет юзернейма", "Напишите человеку по ID в Telegram");
+  };
+
   if (loading && !data) {
     return (
       <div>
-        <PageHeader eyebrow="Профиль" title="Загрузка…" onBack={() => navigate("/users")} />
+        <BackRow />
         <ListSkeleton rows={3} tall />
       </div>
     );
@@ -149,243 +162,171 @@ export function AdminUserDetail() {
   if (error || !data) {
     return (
       <div>
-        <PageHeader eyebrow="Профиль" title="Пользователь" onBack={() => navigate("/users")} />
+        <BackRow />
         <ErrorState message={error ?? "Пользователь не найден"} onRetry={refresh} />
       </div>
     );
   }
 
+  const pending = data.telegram_id === null;
+
   return (
     <div>
-      <PageHeader
-        eyebrow="Карточка пользователя"
-        title={displayName(data)}
-        subtitle={
-          data.telegram_id === null
-            ? `@${data.username ?? "—"} · ждёт первого входа в бота`
-            : data.username
-              ? `@${data.username} · ID ${data.telegram_id}`
-              : `ID ${data.telegram_id}`
-        }
-        onBack={() => navigate("/users")}
-        right={
-          <IconButton label="Журнал пользователя" onClick={() => navigate(`/activity?user=${data.id}`)}>
-            <Activity className="h-4 w-4" />
-          </IconButton>
-        }
-      />
-
-      <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4 }}
-        className="liquid-card p-5"
-      >
-        <div className="flex items-center gap-4">
-          <Avatar user={data} size="lg" />
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <RoleBadge role={data.role} />
-              {data.is_blocked ? (
-                <Badge tone="danger" dot>
-                  Заблокирован
-                </Badge>
-              ) : (
-                <Badge tone="success" dot>
-                  Активен
-                </Badge>
-              )}
-            </div>
-            <p className="mt-2 text-[11px] text-chrome-500">
-              В системе с {formatFullDate(data.created_at)}
-            </p>
-            <p className="text-[11px] text-chrome-600">
-              Визит: {data.last_seen_at ? formatDate(data.last_seen_at) : "—"}
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-4 grid grid-cols-3 gap-2">
-          <MiniStat label="Рефералы" value={formatNumber(data.referrals_count)} />
-          <MiniStat label="Работы" value={formatNumber(data.publications_count)} />
-          <MiniStat label="Сделки" value={formatNumber(data.deals_count)} />
-        </div>
-
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] px-3 py-2.5">
-            <p className="text-[9px] uppercase tracking-[0.16em] text-chrome-600">Заработано</p>
-            <p className="mt-1 text-[15px] font-semibold text-white">{formatMoney(data.earned_total)}</p>
-          </div>
-          <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] px-3 py-2.5">
-            <p className="text-[9px] uppercase tracking-[0.16em] text-chrome-600">В ожидании</p>
-            <p className="mt-1 text-[15px] font-semibold text-chrome-200">
-              {formatMoney(data.pending_total)}
-            </p>
-          </div>
-        </div>
-
-        {data.referrer ? (
-          <Link
-            to={`/users/${data.referrer.id}`}
-            className="mt-3 flex items-center gap-2.5 rounded-2xl border border-white/[0.06] bg-white/[0.02] px-3 py-2.5 transition hover:border-white/[0.16]"
-          >
-            <UserPlus className="h-4 w-4 text-chrome-500" />
-            <div className="min-w-0 flex-1">
-              <p className="text-[9px] uppercase tracking-[0.16em] text-chrome-600">Пригласил</p>
-              <p className="truncate text-[12px] text-chrome-200">{displayName(data.referrer)}</p>
-            </div>
-            <ChevronRight className="h-4 w-4 text-chrome-600" />
-          </Link>
-        ) : (
-          <div className="mt-3 flex items-center gap-2.5 rounded-2xl border border-white/[0.05] bg-white/[0.012] px-3 py-2.5 text-[11px] text-chrome-600">
-            <Link2 className="h-4 w-4" />
-            Без реферера — связь фиксируется только при первом входе по ссылке
-          </div>
-        )}
-
-        {data.referral_link ? (
-          <CopyField value={data.referral_link} label="Реферальная ссылка" className="mt-3" />
-        ) : null}
-      </motion.div>
-
-      {/* Role management */}
-      <Card className="mt-3 p-4">
-        <SectionHeader title="Роль и доступ" />
-        <div className="grid grid-cols-2 gap-1.5">
-          {roles.map((role) => {
-            const active = data.role === role;
-            const disabled = isSelf && role !== data.role;
-            return (
-              <button
-                key={role}
-                type="button"
-                disabled={disabled || savingRole !== null || active}
-                onClick={() => void changeRole(role)}
-                className={cn(
-                  "relative rounded-xl border px-2 py-2.5 text-[11px] font-medium transition",
-                  active
-                    ? "border-white/20 bg-gradient-to-b from-white/[0.16] to-white/[0.04] text-white"
-                    : "border-white/[0.07] bg-white/[0.02] text-chrome-400 hover:border-white/20 hover:text-white",
-                  disabled && "cursor-not-allowed opacity-40",
-                )}
-              >
-                {savingRole === role ? "…" : roleLabel(role)}
-              </button>
-            );
-          })}
-        </div>
-        <p className="mt-2 text-[10.5px] leading-relaxed text-chrome-600">
-          {data.role === "NEW"
-            ? "Пока роль «Новый», доступ в приложение закрыт — человек видит только экран ожидания."
-            : "Смена роли действует сразу: приложение обновится при следующем открытии."}
-        </p>
-
-        <Button
-          variant="ghost"
-          size="sm"
-          full
-          className="mt-3"
-          disabled={isSelf}
-          onClick={() => setRoleSheetOpen(true)}
-          icon={<ShieldCheck className="h-3.5 w-3.5" />}
+      <div className="mb-1 flex items-center justify-between">
+        <button
+          type="button"
+          onClick={() => navigate("/users")}
+          className="-ml-1 flex items-center gap-0.5 text-[17px] font-medium text-white/90 transition active:opacity-60"
         >
-          Поменять роль
-        </Button>
-        {isSelf ? (
-          <p className="mt-2 text-[10.5px] leading-relaxed text-chrome-600">
-            Свою роль изменить нельзя — назначьте второго администратора через ADMIN_IDS.
-          </p>
-        ) : null}
-
-        <div className="hairline my-4" />
-
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="text-[12.5px] font-medium text-chrome-100">
-              {data.is_blocked ? "Доступ заблокирован" : "Доступ к приложению"}
-            </p>
-            <p className="mt-0.5 text-[10.5px] leading-relaxed text-chrome-600">
-              {data.is_blocked
-                ? "Пользователь не сможет войти и получать данные"
-                : "Блокировка немедленно закроет вход в CRM"}
-            </p>
-          </div>
-          <Button
-            variant={data.is_blocked ? "ghost" : "danger"}
-            size="sm"
-            loading={blocking}
-            disabled={isSelf}
-            onClick={() => void toggleBlock()}
-            icon={data.is_blocked ? <UserRoundCheck className="h-3.5 w-3.5" /> : <Ban className="h-3.5 w-3.5" />}
-          >
-            {data.is_blocked ? "Разблокировать" : "Блок"}
-          </Button>
-        </div>
-      </Card>
-
-      {/* Tabs */}
-      <div className="mt-5">
-        <div className="no-scrollbar flex gap-1 overflow-x-auto rounded-2xl border border-white/[0.07] bg-white/[0.025] p-1">
-          {(
-            [
-              { value: "invited", label: "Приглашённые", icon: Users },
-              { value: "earned", label: "Начисления", icon: Wallet },
-              { value: "works", label: "Работы", icon: Images },
-              { value: "journal", label: "Журнал", icon: Activity },
-            ] as Array<{ value: DetailTab; label: string; icon: typeof Users }>
-          ).map((item) => {
-            const Icon = item.icon;
-            const active = tab === item.value;
-            return (
-              <button
-                key={item.value}
-                type="button"
-                onClick={() => setTab(item.value)}
-                className={cn(
-                  "flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-2 text-[11.5px] font-medium transition",
-                  active
-                    ? "bg-gradient-to-b from-white/[0.16] to-white/[0.05] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]"
-                    : "text-chrome-500 hover:text-chrome-200",
-                )}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                {item.label}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="mt-3">
-          {tab === "invited" ? <InvitedTab userId={data.id} /> : null}
-          {tab === "earned" ? <TransactionsTab userId={data.id} direction="earned" /> : null}
-          {tab === "works" ? <WorksTab userId={data.id} /> : null}
-          {tab === "journal" ? <JournalTab userId={data.id} /> : null}
-        </div>
+          <ChevronRight className="h-[18px] w-[18px] rotate-180" strokeWidth={2.4} />
+          Назад
+        </button>
+        <button
+          type="button"
+          aria-label="Журнал пользователя"
+          onClick={() => navigate(`/activity?user=${data.id}`)}
+          className="flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.08] text-chrome-200 transition active:scale-95"
+        >
+          <Activity className="h-4 w-4" />
+        </button>
       </div>
 
-      {/* Danger zone */}
-      {!isSelf ? (
-        <div className="mt-6 rounded-3xl border border-red-400/[0.12] bg-red-500/[0.02] p-4">
-          <p className="text-[12.5px] font-medium text-red-200/90">Удаление профиля</p>
-          <p className="mt-1 text-[10.5px] leading-relaxed text-chrome-600">
-            Возможно только без реферальных начислений. Действие необратимо и фиксируется в журнале.
-          </p>
-          <Button
-            variant="danger"
-            size="sm"
-            className="mt-3"
-            onClick={() => setConfirmDelete(true)}
-            icon={<Trash2 className="h-3.5 w-3.5" />}
-          >
-            Удалить пользователя
-          </Button>
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35 }}
+        className="flex flex-col items-center pt-2 text-center"
+      >
+        <Avatar user={data} size="2xl" className="ring-2 ring-white/10" />
+        <h1 className="mt-3 text-[24px] font-semibold leading-tight tracking-[-0.02em] text-white">
+          {displayName(data)}
+        </h1>
+        {data.username && `@${data.username}` !== displayName(data) ? (
+          <p className="mt-0.5 text-[14px] text-chrome-500">@{data.username}</p>
+        ) : pending ? (
+          <p className="mt-0.5 text-[14px] text-chrome-500">Ждёт первого входа в бота</p>
+        ) : null}
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
+          <RoleBadge role={data.role} />
+          {data.is_blocked ? (
+            <Badge tone="danger" dot>
+              Заблокирован
+            </Badge>
+          ) : (
+            <Badge tone="success" dot>
+              Активен
+            </Badge>
+          )}
         </div>
+
+        <div className="mt-5 grid w-full max-w-[320px] grid-cols-3 gap-2">
+          <ProfileAction icon={Send} label="Написать" onClick={writeToUser} />
+          <ProfileAction
+            icon={ShieldCheck}
+            label="Роль"
+            disabled={isSelf}
+            onClick={() => setRoleSheetOpen(true)}
+          />
+          <ProfileAction icon={Ellipsis} label="Ещё" onClick={() => setMoreOpen(true)} />
+        </div>
+      </motion.div>
+
+      <div className="mt-5 overflow-hidden rounded-[18px] bg-[#1c1c1e]">
+        <InfoRow label="Telegram ID" value={data.telegram_id ?? "не привязан"} mono />
+        <InfoRow label="В системе с" value={formatFullDate(data.created_at)} />
+        <InfoRow
+          label="Был в сети"
+          value={data.last_seen_at ? relativeTime(data.last_seen_at) : "ни разу"}
+        />
+      </div>
+
+      <div className="mt-2 overflow-hidden rounded-[18px] bg-[#1c1c1e]">
+        <LinkRow
+          icon={Users}
+          label="Приглашённые"
+          value={formatNumber(data.referrals_count)}
+          onClick={() => setTab("invited")}
+        />
+        <LinkRow
+          icon={Images}
+          label="Работы"
+          value={formatNumber(data.publications_count)}
+          onClick={() => setTab("works")}
+        />
+        <LinkRow
+          icon={CircleDollarSign}
+          label="Начисления"
+          value={formatMoney(data.earned_total)}
+          onClick={() => setTab("earned")}
+        />
+        <LinkRow
+          icon={Activity}
+          label="Журнал"
+          value={formatDate(data.last_seen_at, false)}
+          onClick={() => setTab("journal")}
+        />
+      </div>
+
+      {data.referrer ? (
+        <Link
+          to={`/users/${data.referrer.id}`}
+          className="mt-2 flex items-center gap-3 rounded-[18px] bg-[#1c1c1e] px-4 py-3 transition active:scale-[0.99]"
+        >
+          <UserPlus className="h-4 w-4 shrink-0 text-chrome-500" />
+          <div className="min-w-0 flex-1">
+            <p className="text-[13px] text-chrome-500">Пригласил</p>
+            <p className="truncate text-[15px] font-medium text-white">
+              {displayName(data.referrer)}
+            </p>
+          </div>
+          <ChevronRight className="h-4 w-4 shrink-0 text-chrome-600" />
+        </Link>
+      ) : (
+        <div className="mt-2 flex items-center gap-2.5 rounded-[18px] bg-[#1c1c1e] px-4 py-3 text-[13px] text-chrome-500">
+          <Link2 className="h-4 w-4 shrink-0" />
+          Без реферера
+        </div>
+      )}
+
+      {data.role !== "NEW" ? (
+        <CopyField
+          value={data.referral_link}
+          label="Реферальная ссылка"
+          className="mt-2"
+        />
       ) : null}
+
+      <div className="no-scrollbar mt-5 flex gap-1.5 overflow-x-auto">
+        {tabs.map((item) => {
+          const active = tab === item.value;
+          return (
+            <button
+              key={item.value}
+              type="button"
+              onClick={() => setTab(item.value)}
+              className={
+                active
+                  ? "shrink-0 whitespace-nowrap rounded-full bg-white px-3.5 py-[7px] text-[13px] font-medium text-black"
+                  : "shrink-0 whitespace-nowrap rounded-full bg-[#1c1c1e] px-3.5 py-[7px] text-[13px] font-medium text-chrome-400 transition active:bg-[#232326]"
+              }
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="mt-3">
+        {tab === "invited" ? <InvitedTab userId={data.id} /> : null}
+        {tab === "earned" ? <TransactionsTab userId={data.id} direction="earned" /> : null}
+        {tab === "works" ? <WorksTab userId={data.id} /> : null}
+        {tab === "journal" ? <JournalTab userId={data.id} /> : null}
+      </div>
 
       <Sheet
         open={roleSheetOpen}
         onClose={() => setRoleSheetOpen(false)}
-        title="Поменять роль"
+        title="Роль"
         description={`${displayName(data)} — сейчас ${roleLabel(data.role)}`}
       >
         <div className="space-y-2">
@@ -397,19 +338,17 @@ export function AdminUserDetail() {
                 type="button"
                 disabled={savingRole !== null || active}
                 onClick={() => void pickRole(role)}
-                className={cn(
-                  "flex w-full items-center gap-3 rounded-2xl border px-3.5 py-3 text-left transition",
+                className={
                   active
-                    ? "border-white/20 bg-white/[0.06]"
-                    : "border-white/[0.07] bg-white/[0.02] hover:border-white/20",
-                  savingRole !== null && !active && "opacity-60",
-                )}
+                    ? "flex w-full items-center gap-3 rounded-2xl bg-white/[0.07] px-4 py-3 text-left"
+                    : "flex w-full items-center gap-3 rounded-2xl bg-[#2c2c2e] px-4 py-3 text-left transition active:bg-[#3a3a3c] disabled:opacity-50"
+                }
               >
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[13px] font-medium text-white">
+                  <span className="block text-[15px] font-medium text-white">
                     {savingRole === role ? "Сохраняем…" : roleLabel(role)}
                   </span>
-                  <span className="mt-0.5 block text-[11px] leading-relaxed text-chrome-500">
+                  <span className="mt-0.5 block text-[12px] leading-snug text-chrome-500">
                     {roleDescriptions[role]}
                   </span>
                 </span>
@@ -417,21 +356,62 @@ export function AdminUserDetail() {
                   <Badge tone="success" dot>
                     Текущая
                   </Badge>
-                ) : (
-                  <ChevronRight className="h-4 w-4 text-chrome-600" />
-                )}
+                ) : null}
               </button>
             );
           })}
         </div>
       </Sheet>
 
+      <Sheet
+        open={moreOpen}
+        onClose={() => setMoreOpen(false)}
+        title="Ещё"
+        description={displayName(data)}
+      >
+        <div className="space-y-2">
+          <button
+            type="button"
+            disabled={isSelf || blocking}
+            onClick={() => void toggleBlock()}
+            className="flex w-full items-center gap-3 rounded-2xl bg-[#2c2c2e] px-4 py-3.5 text-left transition active:bg-[#3a3a3c] disabled:opacity-40"
+          >
+            {data.is_blocked ? (
+              <UserRoundCheck className="h-[18px] w-[18px] text-[#30d158]" />
+            ) : (
+              <Ban className="h-[18px] w-[18px] text-[#ff6961]" />
+            )}
+            <span className="flex-1 text-[15px] font-medium text-white">
+              {data.is_blocked ? "Разблокировать" : "Заблокировать"}
+            </span>
+            {isSelf ? <span className="text-[12px] text-chrome-500">это вы</span> : null}
+          </button>
+          <button
+            type="button"
+            disabled={isSelf}
+            onClick={() => {
+              setMoreOpen(false);
+              setConfirmDelete(true);
+            }}
+            className="flex w-full items-center gap-3 rounded-2xl bg-[#ff453a]/12 px-4 py-3.5 text-left transition active:bg-[#ff453a]/20 disabled:opacity-40"
+          >
+            <Trash2 className="h-[18px] w-[18px] text-[#ff6961]" />
+            <span className="flex-1 text-[15px] font-medium text-[#ff6961]">Удалить профиль</span>
+          </button>
+        </div>
+        {isSelf ? (
+          <p className="mt-3 px-1 text-[12px] leading-snug text-chrome-500">
+            Свой профиль изменить нельзя: роль назначается из другого админа.
+          </p>
+        ) : null}
+      </Sheet>
+
       <ConfirmSheet
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}
         onConfirm={() => void removeUser()}
-        title="Удалить пользователя?"
-        message={`${displayName(data)} будет удалён из CRM. Профиль без начислений удаляется безвозвратно.`}
+        title="Удалить профиль?"
+        message={`${displayName(data)} исчезнет из CRM навсегда.`}
         confirmLabel="Удалить"
         loading={deleting}
         danger
@@ -440,12 +420,87 @@ export function AdminUserDetail() {
   );
 }
 
-function MiniStat({ label, value }: { label: string; value: string }) {
+function BackRow() {
+  const navigate = useNavigate();
   return (
-    <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] px-3 py-2.5 text-center">
-      <p className="text-[9px] uppercase tracking-[0.14em] text-chrome-600">{label}</p>
-      <p className="mt-1 text-[16px] font-semibold text-white">{value}</p>
+    <button
+      type="button"
+      onClick={() => navigate("/users")}
+      className="-ml-1 mb-4 flex items-center gap-0.5 text-[17px] font-medium text-white/90 transition active:opacity-60"
+    >
+      <ChevronRight className="h-[18px] w-[18px] rotate-180" strokeWidth={2.4} />
+      Назад
+    </button>
+  );
+}
+
+function ProfileAction({
+  icon: Icon,
+  label,
+  onClick,
+  disabled,
+}: {
+  icon: typeof Send;
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className="flex flex-col items-center gap-1.5 rounded-2xl py-1 transition active:scale-95 disabled:opacity-40"
+    >
+      <span className="flex h-[54px] w-[54px] items-center justify-center rounded-full bg-[#1c1c1e]">
+        <Icon className="h-[21px] w-[21px] text-white" strokeWidth={1.8} />
+      </span>
+      <span className="text-[12px] font-medium text-chrome-400">{label}</span>
+    </button>
+  );
+}
+
+function InfoRow({
+  label,
+  value,
+  mono,
+}: {
+  label: string;
+  value: string | number;
+  mono?: boolean;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-4 border-b border-white/[0.06] px-4 py-3 last:border-b-0">
+      <span className="text-[15px] text-white">{label}</span>
+      <span className={mono ? "font-mono text-[14px] text-chrome-400" : "text-[15px] text-chrome-400"}>
+        {value}
+      </span>
     </div>
+  );
+}
+
+function LinkRow({
+  icon: Icon,
+  label,
+  value,
+  onClick,
+}: {
+  icon: typeof Users;
+  label: string;
+  value: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex w-full items-center gap-3 border-b border-white/[0.06] px-4 py-3 text-left transition last:border-b-0 active:bg-white/[0.04]"
+    >
+      <Icon className="h-[18px] w-[18px] shrink-0 text-chrome-500" strokeWidth={1.8} />
+      <span className="flex-1 text-[15px] text-white">{label}</span>
+      <span className="text-[15px] text-chrome-400">{value}</span>
+      <ChevronRight className="h-4 w-4 shrink-0 text-chrome-600" />
+    </button>
   );
 }
 
@@ -459,13 +514,13 @@ function InvitedTab({ userId }: { userId: number }) {
     return (
       <EmptyState
         icon={UserPlus}
-        title="Нет приглашённых"
-        description="Пользователь пока не привёл никого по реферальной ссылке."
+        title="Никого не пригласил"
+        description="Появится, когда человек придёт по его ссылке."
       />
     );
   }
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-2">
       {data.map((invited) => (
         <UserCard
           key={invited.id}
@@ -498,14 +553,14 @@ function TransactionsTab({
         title={direction === "earned" ? "Начислений нет" : "Сделок нет"}
         description={
           direction === "earned"
-            ? "Комиссии по приглашённым пользователям появятся здесь."
-            : "Этот пользователь ещё не участвовал в сделках как приглашённый."
+            ? "Комиссии по приглашённым появятся здесь."
+            : "Сделок с этим пользователем пока нет."
         }
       />
     );
   }
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-2">
       {items.map((transaction) => (
         <TransactionCard key={transaction.id} transaction={transaction} />
       ))}
@@ -527,12 +582,12 @@ function WorksTab({ userId }: { userId: number }) {
       <EmptyState
         icon={Images}
         title="Работ пока нет"
-        description="Отправленные исполнителем работы появятся здесь после публикации в канал."
+        description="Отправленные работы появятся после публикации."
       />
     );
   }
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-2">
       {items.map((publication) => (
         <PublicationCard key={publication.id} publication={publication} showAuthor={false} />
       ))}
@@ -550,7 +605,7 @@ function JournalTab({ userId }: { userId: number }) {
   if (loading) return <ListSkeleton rows={4} />;
   if (error) return <ErrorState message={error} onRetry={refresh} />;
   if (!items.length) {
-    return <EmptyState icon={Activity} title="Журнал пуст" description="Действия пользователя будут записаны автоматически." />;
+    return <EmptyState icon={Activity} title="Журнал пуст" />;
   }
   return (
     <div>

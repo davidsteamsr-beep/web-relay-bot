@@ -23,11 +23,10 @@ export function ExecutorPublications() {
   return (
     <div>
       <PageHeader
-        eyebrow="Портфолио"
         title="Мои работы"
         subtitle="Всё, что вы отправили в канал"
         right={
-          <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-[11px] font-medium text-chrome-300">
+          <span className="rounded-full bg-white/[0.08] px-3 py-1.5 text-[12px] font-medium text-chrome-300">
             {formatNumber(total)}
           </span>
         }
@@ -53,11 +52,6 @@ export function ExecutorPublications() {
             icon={Images}
             title="Работ ещё нет"
             description="Отправьте первую работу — она сразу уйдёт в приватный канал агентства."
-            action={
-              <Button size="sm" icon={<Send className="h-4 w-4" />} onClick={() => navigate("/submit")}>
-                Отправить работу
-              </Button>
-            }
           />
         ) : (
           <>

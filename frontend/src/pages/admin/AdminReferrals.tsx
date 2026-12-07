@@ -2,9 +2,7 @@ import { CircleDollarSign, Plus, ReceiptText, Users, Wallet } from "lucide-react
 import { useMemo, useState } from "react";
 import { TransactionCard } from "../../components/TransactionCard";
 import {
-  Badge,
   Button,
-  Card,
   EmptyState,
   ErrorState,
   Field,
@@ -25,6 +23,7 @@ import {
   formatMoney,
   formatNumber,
   formatPercent,
+  plural,
 } from "../../lib/format";
 import type { ReferralTransaction, TransactionStatus } from "../../lib/types";
 import { useApi, useDebounced } from "../../lib/useApi";
@@ -82,9 +81,8 @@ export function AdminReferrals() {
   return (
     <div>
       <PageHeader
-        eyebrow="Партнёрская программа"
         title="Рефералы"
-        subtitle={`Ставка ${formatPercent(percent)} с каждой сделки`}
+        subtitle={`Ставка ${formatPercent(percent)}`}
         right={
           <Button
             size="sm"
@@ -107,7 +105,7 @@ export function AdminReferrals() {
           <SummaryTile
             label="Начислено"
             value={formatMoney(summary.data.total_accrued)}
-            hint={`${formatNumber(summary.data.deals)} сделок`}
+            hint={plural(summary.data.deals, "сделка", "сделки", "сделок")}
             icon={CircleDollarSign}
           />
           <SummaryTile
@@ -125,21 +123,11 @@ export function AdminReferrals() {
           <SummaryTile
             label="Ставка"
             value={formatPercent(summary.data.percent)}
-            hint="максимум 10%"
+            hint="с каждой сделки"
             icon={Users}
           />
         </div>
       ) : null}
-
-      <Card className="mt-3 flex items-center justify-between gap-3 p-4">
-        <div>
-          <p className="text-[12.5px] font-medium text-chrome-100">Ручное начисление</p>
-          <p className="mt-0.5 text-[10.5px] leading-relaxed text-chrome-600">
-            Комиссия считается на сервере по текущей ставке. Сделка защищена от повторного начисления.
-          </p>
-        </div>
-        <Badge tone="outline">{formatPercent(percent)}</Badge>
-      </Card>
 
       <div className="mt-5 space-y-3">
         <SectionHeader
@@ -210,13 +198,13 @@ function SummaryTile({
   icon: typeof CircleDollarSign;
 }) {
   return (
-    <div className="liquid-card p-4">
+    <div className="liquid-card rounded-[18px] p-4">
       <div className="flex items-start justify-between">
-        <p className="text-[9.5px] font-medium uppercase tracking-[0.16em] text-chrome-500">{label}</p>
-        <Icon className="h-3.5 w-3.5 text-chrome-600" />
+        <p className="text-[13px] text-chrome-500">{label}</p>
+        <Icon className="h-4 w-4 text-chrome-600" strokeWidth={1.9} />
       </div>
-      <p className="stat-value mt-2.5 text-[20px] leading-none">{value}</p>
-      <p className="mt-1.5 text-[10px] text-chrome-600">{hint}</p>
+      <p className="stat-value mt-2 text-[22px] leading-none">{value}</p>
+      <p className="mt-1.5 text-[12px] text-chrome-500">{hint}</p>
     </div>
   );
 }
@@ -365,9 +353,9 @@ function AccrualSheet({
         </Field>
 
         {referrer && dealUser ? (
-          <div className="rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3 text-[11px] leading-relaxed text-chrome-400">
-            <span className="text-chrome-100">{displayName(referrer)}</span> получает комиссию с
-            сделки <span className="text-chrome-100">{displayName(dealUser)}</span>.
+          <div className="rounded-xl bg-white/[0.05] p-3 text-[13px] leading-snug text-chrome-400">
+            <span className="text-white">{displayName(referrer)}</span> получает комиссию с
+            сделки <span className="text-white">{displayName(dealUser)}</span>.
           </div>
         ) : null}
 
@@ -390,8 +378,8 @@ function AccrualSheet({
             />
           </Field>
           <Field label="Комиссия" hint={`${formatPercent(percent)} от суммы`}>
-            <div className="flex h-[46px] items-center rounded-2xl border border-white/[0.08] bg-white/[0.04] px-3">
-              <span className="text-[14px] font-semibold text-white">
+            <div className="flex h-[46px] items-center rounded-xl bg-[#2c2c2e] px-3">
+              <span className="text-[15px] font-semibold text-white">
                 {preview > 0 ? formatMoney(preview) : "—"}
               </span>
             </div>
@@ -407,7 +395,7 @@ function AccrualSheet({
           />
         </Field>
 
-        <div className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-3.5">
+        <div className="rounded-xl bg-[#2c2c2e] p-3.5">
           <Toggle
             checked={payoutNow}
             onChange={setPayoutNow}

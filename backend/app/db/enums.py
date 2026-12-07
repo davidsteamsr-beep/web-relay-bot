@@ -53,6 +53,7 @@ class ActionType:
     USER_UNBLOCKED = "USER_UNBLOCKED"
     USER_DELETED = "USER_DELETED"
     CHANNEL_MEMBER_ADDED = "CHANNEL_MEMBER_ADDED"
+    USER_LINKED = "USER_LINKED"
     PUBLICATION_CREATED = "PUBLICATION_CREATED"
     REFERRAL_ACCRUED = "REFERRAL_ACCRUED"
     REFERRAL_PAID = "REFERRAL_PAID"
@@ -71,6 +72,7 @@ ACTION_TITLES: dict[str, str] = {
     ActionType.USER_UNBLOCKED: "Разблокировка",
     ActionType.USER_DELETED: "Удаление пользователя",
     ActionType.CHANNEL_MEMBER_ADDED: "Подписчик канала добавлен в «Новые»",
+    ActionType.USER_LINKED: "Профиль привязан к Telegram",
     ActionType.PUBLICATION_CREATED: "Публикация в канал",
     ActionType.REFERRAL_ACCRUED: "Реферальное начисление",
     ActionType.REFERRAL_PAID: "Выплата реферальных",

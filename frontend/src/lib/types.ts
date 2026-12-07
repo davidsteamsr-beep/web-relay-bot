@@ -13,7 +13,7 @@ export interface Page<T> {
 
 export interface UserBrief {
   id: number;
-  telegram_id: number;
+  telegram_id: number | null;
   username: string | null;
   first_name: string | null;
   last_name: string | null;
@@ -222,7 +222,8 @@ export interface AccrualPayload {
 }
 
 export interface UserCreatePayload {
-  telegram_id: number;
+  telegram_id?: number;
+  username?: string;
   role?: Role;
 }
 

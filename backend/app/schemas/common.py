@@ -49,7 +49,7 @@ class DailyPoint(BaseModel):
 
 class UserBrief(ORMModel):
     id: int
-    telegram_id: int
+    telegram_id: int | None = None
     username: str | None = None
     first_name: str | None = None
     last_name: str | None = None
@@ -59,7 +59,11 @@ class UserBrief(ORMModel):
     def display_name(self) -> str:
         parts = [self.first_name or "", self.last_name or ""]
         name = " ".join(part for part in parts if part).strip()
-        return name or (f"@{self.username}" if self.username else f"ID {self.telegram_id}")
+        if name:
+            return name
+        if self.username:
+            return f"@{self.username}"
+        return f"ID {self.telegram_id}" if self.telegram_id is not None else "Пользователь"
 
 
 class SearchQuery(BaseModel):

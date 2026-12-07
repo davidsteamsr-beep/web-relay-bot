@@ -1,4 +1,4 @@
-import { UserPlus, Users } from "lucide-react";
+import { Plus, Users } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { UserCard } from "../../components/UserCard";
@@ -7,6 +7,7 @@ import {
   EmptyState,
   ErrorState,
   Field,
+  IconButton,
   ListSkeleton,
   LoadMore,
   PageHeader,
@@ -34,7 +35,7 @@ const roleOptions: Array<{ value: RoleFilter; label: string }> = [
 ];
 
 const emptyDescriptions: Record<RoleFilter, string> = {
-  NEW: "Пока никого. Сюда падают новые подписчики канала и все, кто запустил бота, — роль выдаёте вы.",
+  NEW: "Сюда попадают новые подписчики канала и все, кто запустил бота. Остальных добавьте по @username — роль выдадите в карточке.",
   ALL: "Попробуйте изменить запрос. Новые пользователи появляются, когда подписываются на канал или запускают бота.",
   ADMIN: "Администраторов пока нет — назначьте роль в карточке пользователя.",
   MANAGER: "Менеджеров пока нет.",
@@ -47,7 +48,7 @@ export function AdminUsers() {
   const [search, setSearch] = useState("");
   const [role, setRole] = useState<RoleFilter>("NEW");
   const [addOpen, setAddOpen] = useState(false);
-  const [telegramId, setTelegramId] = useState("");
+  const [username, setUsername] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const debouncedSearch = useDebounced(search.trim(), 320);
@@ -65,23 +66,24 @@ export function AdminUsers() {
 
   const closeAdd = () => {
     setAddOpen(false);
-    setTelegramId("");
+    setUsername("");
     setFormError(null);
   };
 
   const addUser = async () => {
-    const id = Number(telegramId);
-    if (!telegramId || !Number.isSafeInteger(id) || id <= 0) {
-      setFormError("Введите числовой Telegram ID, например 123456789");
+    const value = username.trim().replace(/^@+/, "");
+    if (!value) {
+      setFormError("Введите @username");
       return;
     }
     setCreating(true);
     setFormError(null);
     try {
-      const created = await api.createUser({ telegram_id: id });
+      const created = await api.createUser({ username: value });
       toast.success("Добавлен в «Новые»", displayName(created));
       haptic("medium");
       closeAdd();
+      refresh();
       navigate(`/users/${created.id}`);
     } catch (reason) {
       setFormError(extractErrorMessage(reason));
@@ -97,19 +99,9 @@ export function AdminUsers() {
         title="Пользователи"
         subtitle="Роли, доступ и реферальные связи"
         right={
-          <div className="flex items-center gap-2">
-            <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-[11px] font-medium text-chrome-300">
-              {formatNumber(total)}
-            </span>
-            <Button
-              variant="ghost"
-              size="sm"
-              icon={<UserPlus className="h-3.5 w-3.5" />}
-              onClick={() => setAddOpen(true)}
-            >
-              Добавить
-            </Button>
-          </div>
+          <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-[11px] font-medium text-chrome-300">
+            {formatNumber(total)}
+          </span>
         }
       />
 
@@ -119,7 +111,21 @@ export function AdminUsers() {
           onChange={setSearch}
           placeholder="Имя, @username или Telegram ID"
         />
-        <Segmented options={roleOptions} value={role} onChange={setRole} />
+        <div className="flex items-center gap-2">
+          <Segmented
+            className="min-w-0 flex-1"
+            options={roleOptions}
+            value={role}
+            onChange={setRole}
+          />
+          <IconButton
+            label="Добавить в «Новые»"
+            onClick={() => setAddOpen(true)}
+            className="shrink-0"
+          >
+            <Plus className="h-4 w-4" />
+          </IconButton>
+        </div>
       </div>
 
       <div className="mt-4 space-y-2.5">
@@ -132,6 +138,18 @@ export function AdminUsers() {
             icon={Users}
             title={role === "NEW" ? "Новых нет" : "Никого не нашли"}
             description={emptyDescriptions[role]}
+            action={
+              role === "NEW" ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon={<Plus className="h-3.5 w-3.5" />}
+                  onClick={() => setAddOpen(true)}
+                >
+                  Добавить @username
+                </Button>
+              ) : undefined
+            }
           />
         ) : (
           <>
@@ -150,8 +168,8 @@ export function AdminUsers() {
       <Sheet
         open={addOpen}
         onClose={closeAdd}
-        title="Добавить по Telegram ID"
-        description="Человек сразу попадёт в «Новые» — роль выдадите в его карточке."
+        title="Добавить в «Новые»"
+        description="Человек появится в списке без доступа. Роль выдадите в его карточке."
         footer={
           <Button full loading={creating} onClick={() => void addUser()}>
             Добавить
@@ -159,17 +177,19 @@ export function AdminUsers() {
         }
       >
         <Field
-          label="Telegram ID"
-          hint="Число, а не @username. Узнать можно у самого человека или через @userinfobot."
+          label="Telegram-юзернейм"
+          hint="Например @username. Когда человек откроет бота, профиль сам привяжется к его аккаунту."
           error={formError}
         >
           <TextInput
-            inputMode="numeric"
             autoComplete="off"
-            placeholder="123456789"
-            value={telegramId}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            placeholder="@username"
+            value={username}
             onChange={(event) => {
-              setTelegramId(event.target.value.replace(/\D/g, ""));
+              setUsername(event.target.value);
               setFormError(null);
             }}
           />

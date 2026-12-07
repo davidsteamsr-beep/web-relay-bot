@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Sequence
 from decimal import Decimal
 
@@ -21,6 +22,8 @@ from app.schemas.users import UserDetail, UserOut
 from app.services.activity import log_activity
 
 logger = logging.getLogger(__name__)
+
+USERNAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9_]{3,31}$")
 
 
 def referral_link_for(user: User) -> str:
@@ -55,6 +58,24 @@ async def get_user_by_telegram_id(session: AsyncSession, telegram_id: int) -> Us
     return await session.scalar(select(User).where(User.telegram_id == telegram_id))
 
 
+def normalize_username(raw: str) -> str:
+    """@Username -> Username. Telegram-юзернеймы: 4–32 символа, латиница."""
+    value = (raw or "").strip().lstrip("@")
+    if not USERNAME_PATTERN.match(value):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Юзернейм должен быть вида @username: 4–32 символа, латиница, цифры и _",
+        )
+    return value
+
+
+async def get_pending_user_by_username(session: AsyncSession, username: str) -> User | None:
+    """Профиль, добавленный по @username до первого входа в бота."""
+    return await session.scalar(
+        select(User).where(User.telegram_id.is_(None), func.lower(User.username) == username.lower())
+    )
+
+
 async def ensure_referrer_exists(session: AsyncSession, referrer_id: int) -> User | None:
     referrer = await session.get(User, referrer_id)
     if referrer is None or referrer.is_blocked:
@@ -77,6 +98,19 @@ async def upsert_telegram_user(
     now = utcnow()
     user = await get_user_by_telegram_id(session, telegram_user.id)
     created = False
+
+    if user is None and telegram_user.username:
+        # Профиль, добавленный администратором по @username, привязываем к живому аккаунту.
+        pending = await get_pending_user_by_username(session, telegram_user.username)
+        if pending is not None:
+            pending.telegram_id = telegram_user.id
+            user = pending
+            await log_activity(
+                session,
+                user.id,
+                ActionType.USER_LINKED,
+                {"telegram_id": telegram_user.id, "username": telegram_user.username},
+            )
 
     if user is None:
         role = Role.ADMIN if telegram_user.id in settings.admin_id_list else Role.NEW
@@ -161,26 +195,46 @@ async def upsert_telegram_user(
 async def create_user_manually(
     session: AsyncSession,
     actor: User,
-    telegram_id: int,
+    telegram_id: int | None = None,
     *,
-    role: Role = Role.NEW,
     username: str | None = None,
+    role: Role = Role.NEW,
     first_name: str | None = None,
     last_name: str | None = None,
 ) -> User:
-    """Заводит пользователя по Telegram ID — без запуска бота и Mini App."""
-    if telegram_id <= 0:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Некорректный Telegram ID")
-    if await get_user_by_telegram_id(session, telegram_id) is not None:
+    """Заводит пользователя вручную — по @username или Telegram ID, без запуска бота."""
+    if telegram_id is None and not username:
         raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Пользователь с таким Telegram ID уже есть в списке",
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Укажите @username или Telegram ID",
         )
+    if telegram_id is not None:
+        if telegram_id <= 0:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Некорректный Telegram ID")
+        if await get_user_by_telegram_id(session, telegram_id) is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Пользователь с таким Telegram ID уже есть в списке",
+            )
 
-    effective_role = Role.ADMIN if telegram_id in settings.admin_id_list else role
+    normalized: str | None = None
+    if username:
+        normalized = normalize_username(username)
+        exists = await session.scalar(
+            select(User).where(func.lower(User.username) == normalized.lower())
+        )
+        if exists is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Пользователь с таким @username уже есть в списке",
+            )
+
+    effective_role = (
+        Role.ADMIN if telegram_id is not None and telegram_id in settings.admin_id_list else role
+    )
     user = User(
         telegram_id=telegram_id,
-        username=username,
+        username=normalized,
         first_name=first_name or None,
         last_name=last_name,
         role=effective_role,
@@ -194,7 +248,7 @@ async def create_user_manually(
         {
             "target_id": user.id,
             "telegram_id": telegram_id,
-            "username": username,
+            "username": normalized,
             "role": effective_role.value,
             "source": "admin",
         },

@@ -63,13 +63,13 @@ async def users_list(
     summary="Добавить пользователя по Telegram ID",
 )
 async def create_user(user: AdminUser, session: DbSession, payload: UserCreate) -> UserDetail:
-    profile = await lookup_channel_member(payload.telegram_id)
+    profile = await lookup_channel_member(payload.telegram_id) if payload.telegram_id else None
     created = await create_user_manually(
         session,
         user,
         payload.telegram_id,
+        username=payload.username or (profile.username if profile else None),
         role=payload.role,
-        username=profile.username if profile else None,
         first_name=profile.first_name if profile else None,
         last_name=profile.last_name if profile else None,
     )

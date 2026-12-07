@@ -86,7 +86,7 @@ export function displayName(
         first_name?: string | null;
         last_name?: string | null;
         username?: string | null;
-        telegram_id?: number;
+        telegram_id?: number | null;
       }
     | null,
 ): string {

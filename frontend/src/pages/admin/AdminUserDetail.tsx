@@ -160,7 +160,13 @@ export function AdminUserDetail() {
       <PageHeader
         eyebrow="Карточка пользователя"
         title={displayName(data)}
-        subtitle={data.username ? `@${data.username} · ID ${data.telegram_id}` : `ID ${data.telegram_id}`}
+        subtitle={
+          data.telegram_id === null
+            ? `@${data.username ?? "—"} · ждёт первого входа в бота`
+            : data.username
+              ? `@${data.username} · ID ${data.telegram_id}`
+              : `ID ${data.telegram_id}`
+        }
         onBack={() => navigate("/users")}
         right={
           <IconButton label="Журнал пользователя" onClick={() => navigate(`/activity?user=${data.id}`)}>

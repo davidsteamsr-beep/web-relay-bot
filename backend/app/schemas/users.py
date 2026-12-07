@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.db.enums import Role
 from app.schemas.common import ORMModel, UtcDateTime
@@ -10,7 +10,7 @@ from app.schemas.common import ORMModel, UtcDateTime
 
 class UserOut(ORMModel):
     id: int
-    telegram_id: int
+    telegram_id: int | None = None
     username: str | None = None
     first_name: str | None = None
     last_name: str | None = None
@@ -36,8 +36,15 @@ class UserDetail(UserOut):
 class UserCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    telegram_id: int = Field(gt=0)
+    telegram_id: int | None = Field(default=None, gt=0)
+    username: str | None = Field(default=None, max_length=64)
     role: Role = Role.NEW
+
+    @model_validator(mode="after")
+    def _exactly_one_identifier(self) -> "UserCreate":
+        if (self.telegram_id is None) == (self.username is None):
+            raise ValueError("Укажите @username или Telegram ID")
+        return self
 
 
 class UserUpdate(BaseModel):

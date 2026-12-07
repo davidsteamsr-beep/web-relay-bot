@@ -11,6 +11,8 @@ venv/
 .env
 .env.*
 !.env.example
+# Публичный адрес API для сборки на GitHub Pages — коммитится намеренно
+!frontend/.env.production
 
 # Database
 *.db

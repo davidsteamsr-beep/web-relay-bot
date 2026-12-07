@@ -315,16 +315,19 @@ https://api.telegram.org/bot<BOT_TOKEN>/deleteWebhook?drop_pending_updates=false
 выкладывает `dist` на GitHub Pages.
 
 1. **Settings → Pages → Source: GitHub Actions**.
-2. **Settings → Secrets and variables → Actions → Variables → New repository variable**:
-   `VITE_API_BASE_URL` = `https://<адрес-API>.onrender.com/api/v1`.
+2. Адрес API хранится в `frontend/.env.production` (файл коммитится, Vite читает его
+   при `npm run build`):
+   ```env
+   VITE_API_BASE_URL=https://web-relay-bot-1.onrender.com/api/v1
+   ```
 3. Push в `main` → через 2–3 минуты сайт откроется на
    `https://<логин>.github.io/web-relay-bot/`.
-4. В `WEBAPP_URL` у бэкенда на Render укажите `https://<логин>.github.io/web-relay-bot/` —
+4. В `WEBAPP_URL` у бэкенда на Render укажите `https://<логин>.github.io/web-relay-bot` —
    origin для CORS добавится автоматически.
 
-Без переменной `VITE_API_BASE_URL` страница откроется, но запросы уйдут на адрес GitHub
-Pages и приложение покажет ошибку сети. Если репозиторий называется иначе, задайте
-`VITE_BASE_PATH=/<имя-репозитория>/` (и в `vite.config.ts` по умолчанию, и в workflow).
+Если файла нет или адрес в нём неверный, страница откроется, но запросы уйдут на адрес
+GitHub Pages и приложение покажет ошибку сети. Если репозиторий называется иначе,
+задайте `VITE_BASE_PATH=/<имя-репозитория>/` (и в `vite.config.ts` по умолчанию, и в workflow).
 
 ---
 

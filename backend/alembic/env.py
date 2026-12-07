@@ -67,7 +67,12 @@ async def run_async_migrations() -> None:
 
 
 def run_migrations_online() -> None:
-    asyncio.run(run_async_migrations())
+    if sys.platform == "win32":
+        # psycopg 3 не поддерживает асинхронный ProactorEventLoop Windows,
+        # поэтому для локальных миграций поднимаем SelectorEventLoop.
+        asyncio.run(run_async_migrations(), loop_factory=asyncio.SelectorEventLoop)
+    else:
+        asyncio.run(run_async_migrations())
 
 
 if context.is_offline_mode():

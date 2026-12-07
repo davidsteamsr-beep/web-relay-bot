@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { AppShell } from "./components/AppShell";
 import { useAuth } from "./store/AuthContext";
 import { GatePage } from "./pages/GatePage";
+import { PendingPage } from "./pages/PendingPage";
 import { ProfilePage } from "./pages/shared/ProfilePage";
 import { AdminDashboard } from "./pages/admin/AdminDashboard";
 import { AdminUsers } from "./pages/admin/AdminUsers";
@@ -66,6 +67,10 @@ export default function App() {
 
   if (status !== "ready" || !user) {
     return <GatePage error={error} onRetry={retry} loading={status === "loading"} />;
+  }
+
+  if (user.role === "NEW") {
+    return <PendingPage />;
   }
 
   return (

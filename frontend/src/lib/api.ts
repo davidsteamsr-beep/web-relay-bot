@@ -19,6 +19,7 @@ import type {
   Role,
   TransactionStatus,
   User,
+  UserCreatePayload,
   UserDetail,
   UserFilters,
   UserUpdatePayload,
@@ -205,6 +206,9 @@ export const api = {
   },
   userDetail(id: number): Promise<UserDetail> {
     return request<UserDetail>(`/users/${id}`);
+  },
+  createUser(payload: UserCreatePayload): Promise<UserDetail> {
+    return request<UserDetail>("/users", jsonInit("POST", payload));
   },
   updateUser(id: number, payload: UserUpdatePayload): Promise<UserDetail> {
     return request<UserDetail>(`/users/${id}`, jsonInit("PATCH", payload));

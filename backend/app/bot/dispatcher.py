@@ -15,7 +15,7 @@ from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
-ALLOWED_UPDATES = ["message", "callback_query"]
+ALLOWED_UPDATES = ["message", "callback_query", "chat_member"]
 
 _dispatcher: Dispatcher | None = None
 
@@ -24,6 +24,8 @@ def create_dispatcher() -> Dispatcher:
     dispatcher = Dispatcher(storage=MemoryStorage())
     dispatcher.message.middleware(DbSessionMiddleware())
     dispatcher.message.middleware(UserSyncMiddleware())
+    # Участники канала: нужна только сессия БД, пользователя создаёт сам обработчик.
+    dispatcher.chat_member.middleware(DbSessionMiddleware())
     dispatcher.include_router(handlers_router)
     return dispatcher
 

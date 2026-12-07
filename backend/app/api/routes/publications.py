@@ -27,7 +27,7 @@ async def publications_list(
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
 ) -> Page[PublicationOut]:
-    if user.role is Role.MANAGER:
+    if user.role not in (Role.ADMIN, Role.EXECUTOR):
         raise HTTPException(status_code=403, detail="Недостаточно прав для этого действия")
     scope_executor = user.id if user.role is Role.EXECUTOR else executor_id
     return await list_publications(
@@ -73,10 +73,10 @@ async def publication_detail(user: CurrentUser, session: DbSession, publication_
             .where(Publication.id == publication_id)
         )
     ).first()
+    if user.role not in (Role.ADMIN, Role.EXECUTOR):
+        raise HTTPException(status_code=403, detail="Недостаточно прав для этого действия")
     if publication is None:
         raise HTTPException(status_code=404, detail="Публикация не найдена")
     if user.role is Role.EXECUTOR and publication.executor_id != user.id:
-        raise HTTPException(status_code=403, detail="Недостаточно прав для этого действия")
-    if user.role is Role.MANAGER:
         raise HTTPException(status_code=403, detail="Недостаточно прав для этого действия")
     return publication_out(publication)

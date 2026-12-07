@@ -9,8 +9,9 @@ import {
   type ReactNode,
 } from "react";
 import { ApiError, api, setReauthHandler, setToken } from "../lib/api";
+import { roleLabel } from "../lib/format";
 import { getInitData } from "../lib/telegram";
-import type { Role, User } from "../lib/types";
+import type { User } from "../lib/types";
 
 type AuthStatus = "loading" | "ready" | "error";
 
@@ -66,11 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!mounted.current) return;
       setUser(response.user);
       setReferralLink(response.referral_link);
-      setRoleTitle(
-        { ADMIN: "Администратор", EXECUTOR: "Исполнитель", MANAGER: "Менеджер" }[
-          response.user.role as Role
-        ],
-      );
+      setRoleTitle(roleLabel(response.user.role));
       setStatus("ready");
       setError(null);
     } catch (reason) {

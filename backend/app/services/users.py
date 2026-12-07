@@ -67,14 +67,19 @@ async def upsert_telegram_user(
     telegram_user: TelegramUser,
     *,
     referrer_id: int | None = None,
+    mark_seen: bool = True,
 ) -> tuple[User, bool]:
-    """Создаёт или обновляет пользователя. Возвращает (user, created)."""
+    """Создаёт или обновляет пользователя. Возвращает (user, created).
+
+    Новые пользователи попадают в роль «Новый» — доступ в CRM выдаёт администратор.
+    mark_seen=False для участников канала, которые ещё не открывали приложение.
+    """
     now = utcnow()
     user = await get_user_by_telegram_id(session, telegram_user.id)
     created = False
 
     if user is None:
-        role = Role.ADMIN if telegram_user.id in settings.admin_id_list else Role.MANAGER
+        role = Role.ADMIN if telegram_user.id in settings.admin_id_list else Role.NEW
         valid_referrer_id: int | None = None
         if referrer_id is not None:
             referrer = await ensure_referrer_exists(session, referrer_id)
@@ -89,7 +94,7 @@ async def upsert_telegram_user(
             photo_url=(telegram_user.photo_url or None),
             role=role,
             referrer_id=valid_referrer_id,
-            last_seen_at=now,
+            last_seen_at=now if mark_seen else None,
         )
         session.add(user)
         await session.flush()
@@ -134,7 +139,8 @@ async def upsert_telegram_user(
     if telegram_user.photo_url and telegram_user.photo_url != user.photo_url:
         user.photo_url = telegram_user.photo_url[:512]
         changed = True
-    user.last_seen_at = now
+    if mark_seen:
+        user.last_seen_at = now
 
     if telegram_user.id in settings.admin_id_list and user.role is not Role.ADMIN:
         previous = user.role
@@ -150,6 +156,57 @@ async def upsert_telegram_user(
     if changed:
         await session.flush()
     return user, created
+
+
+async def create_user_manually(
+    session: AsyncSession,
+    actor: User,
+    telegram_id: int,
+    *,
+    role: Role = Role.NEW,
+    username: str | None = None,
+    first_name: str | None = None,
+    last_name: str | None = None,
+) -> User:
+    """Заводит пользователя по Telegram ID — без запуска бота и Mini App."""
+    if telegram_id <= 0:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Некорректный Telegram ID")
+    if await get_user_by_telegram_id(session, telegram_id) is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Пользователь с таким Telegram ID уже есть в списке",
+        )
+
+    effective_role = Role.ADMIN if telegram_id in settings.admin_id_list else role
+    user = User(
+        telegram_id=telegram_id,
+        username=username,
+        first_name=first_name or None,
+        last_name=last_name,
+        role=effective_role,
+    )
+    session.add(user)
+    await session.flush()
+    await log_activity(
+        session,
+        actor.id,
+        ActionType.USER_CREATED,
+        {
+            "target_id": user.id,
+            "telegram_id": telegram_id,
+            "username": username,
+            "role": effective_role.value,
+            "source": "admin",
+        },
+    )
+    if effective_role is Role.ADMIN:
+        await log_activity(
+            session,
+            user.id,
+            ActionType.ADMIN_GRANTED,
+            {"reason": "ADMIN_IDS", "telegram_id": telegram_id},
+        )
+    return user
 
 
 async def apply_referrer(session: AsyncSession, user: User, referrer_id: int) -> bool:

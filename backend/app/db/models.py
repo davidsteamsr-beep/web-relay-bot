@@ -76,7 +76,7 @@ class User(Base):
     first_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
     last_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
     photo_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
-    role: Mapped[Role] = mapped_column(role_column_type(), default=Role.MANAGER, index=True, nullable=False)
+    role: Mapped[Role] = mapped_column(role_column_type(), default=Role.NEW, index=True, nullable=False)
     referrer_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), index=True, nullable=True
     )
@@ -85,7 +85,7 @@ class User(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
     )
-    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=True)
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     referrer: Mapped["User | None"] = relationship(
         "User",

@@ -34,6 +34,7 @@ import {
   PageHeader,
   RoleBadge,
   SectionHeader,
+  Sheet,
 } from "../../components/ui";
 import { api, extractErrorMessage } from "../../lib/api";
 import { cn } from "../../lib/cn";
@@ -54,7 +55,14 @@ import { useToast } from "../../store/ToastContext";
 
 type DetailTab = "invited" | "earned" | "works" | "journal";
 
-const roles: Role[] = ["MANAGER", "EXECUTOR", "ADMIN"];
+const roles: Role[] = ["NEW", "MANAGER", "EXECUTOR", "ADMIN"];
+
+const roleDescriptions: Record<Role, string> = {
+  NEW: "Без доступа: видит только экран ожидания",
+  MANAGER: "Реферальная ссылка, приглашённые, начисления",
+  EXECUTOR: "Отправка работ в канал, свои публикации",
+  ADMIN: "Полный доступ: пользователи, работы, рефералы, настройки",
+};
 
 export function AdminUserDetail() {
   const params = useParams();
@@ -69,24 +77,36 @@ export function AdminUserDetail() {
   );
   const [tab, setTab] = useState<DetailTab>("invited");
   const [savingRole, setSavingRole] = useState<Role | null>(null);
+  const [roleSheetOpen, setRoleSheetOpen] = useState(false);
   const [blocking, setBlocking] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   const isSelf = data && me ? data.id === me.id : false;
 
-  const changeRole = async (role: Role) => {
-    if (!data || role === data.role) return;
+  const changeRole = async (role: Role): Promise<boolean> => {
+    if (!data || role === data.role) return false;
     setSavingRole(role);
     try {
       const updated = await api.updateUser(data.id, { role });
       setData(updated);
       toast.success("Роль обновлена", `${displayName(updated)} — ${roleLabel(role)}`);
+      return true;
     } catch (reason) {
       toast.error("Не удалось изменить роль", extractErrorMessage(reason));
+      return false;
     } finally {
       setSavingRole(null);
     }
+  };
+
+  const pickRole = async (role: Role) => {
+    if (role === data?.role) {
+      setRoleSheetOpen(false);
+      return;
+    }
+    const saved = await changeRole(role);
+    if (saved) setRoleSheetOpen(false);
   };
 
   const toggleBlock = async () => {
@@ -225,7 +245,7 @@ export function AdminUserDetail() {
       {/* Role management */}
       <Card className="mt-3 p-4">
         <SectionHeader title="Роль и доступ" />
-        <div className="grid grid-cols-3 gap-1.5">
+        <div className="grid grid-cols-2 gap-1.5">
           {roles.map((role) => {
             const active = data.role === role;
             const disabled = isSelf && role !== data.role;
@@ -248,6 +268,23 @@ export function AdminUserDetail() {
             );
           })}
         </div>
+        <p className="mt-2 text-[10.5px] leading-relaxed text-chrome-600">
+          {data.role === "NEW"
+            ? "Пока роль «Новый», доступ в приложение закрыт — человек видит только экран ожидания."
+            : "Смена роли действует сразу: приложение обновится при следующем открытии."}
+        </p>
+
+        <Button
+          variant="ghost"
+          size="sm"
+          full
+          className="mt-3"
+          disabled={isSelf}
+          onClick={() => setRoleSheetOpen(true)}
+          icon={<ShieldCheck className="h-3.5 w-3.5" />}
+        >
+          Поменять роль
+        </Button>
         {isSelf ? (
           <p className="mt-2 text-[10.5px] leading-relaxed text-chrome-600">
             Свою роль изменить нельзя — назначьте второго администратора через ADMIN_IDS.
@@ -338,6 +375,50 @@ export function AdminUserDetail() {
           </Button>
         </div>
       ) : null}
+
+      <Sheet
+        open={roleSheetOpen}
+        onClose={() => setRoleSheetOpen(false)}
+        title="Поменять роль"
+        description={`${displayName(data)} — сейчас ${roleLabel(data.role)}`}
+      >
+        <div className="space-y-2">
+          {roles.map((role) => {
+            const active = data.role === role;
+            return (
+              <button
+                key={role}
+                type="button"
+                disabled={savingRole !== null || active}
+                onClick={() => void pickRole(role)}
+                className={cn(
+                  "flex w-full items-center gap-3 rounded-2xl border px-3.5 py-3 text-left transition",
+                  active
+                    ? "border-white/20 bg-white/[0.06]"
+                    : "border-white/[0.07] bg-white/[0.02] hover:border-white/20",
+                  savingRole !== null && !active && "opacity-60",
+                )}
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[13px] font-medium text-white">
+                    {savingRole === role ? "Сохраняем…" : roleLabel(role)}
+                  </span>
+                  <span className="mt-0.5 block text-[11px] leading-relaxed text-chrome-500">
+                    {roleDescriptions[role]}
+                  </span>
+                </span>
+                {active ? (
+                  <Badge tone="success" dot>
+                    Текущая
+                  </Badge>
+                ) : (
+                  <ChevronRight className="h-4 w-4 text-chrome-600" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </Sheet>
 
       <ConfirmSheet
         open={confirmDelete}

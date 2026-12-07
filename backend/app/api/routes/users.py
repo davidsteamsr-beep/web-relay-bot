@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, status
 
 from app.core.deps import AdminUser, DbSession
 from app.db.enums import Role, TransactionStatus
@@ -12,11 +12,13 @@ from app.schemas.common import MessageOut, Page
 from app.schemas.publications import PublicationOut
 from app.schemas.referrals import ReferralOverviewOut, ReferralTransactionOut
 from app.schemas.settings import ActivityOut
-from app.schemas.users import UserDetail, UserOut, UserUpdate
+from app.schemas.users import UserCreate, UserDetail, UserOut, UserUpdate
 from app.services.activity import list_activity
+from app.services.channel_members import lookup_channel_member
 from app.services.publications import list_publications
 from app.services.referrals import list_transactions, referral_overview
 from app.services.users import (
+    create_user_manually,
     delete_user,
     get_user_detail,
     get_user_or_404,
@@ -52,6 +54,27 @@ async def users_list(
         page=page,
         page_size=page_size,
     )
+
+
+@router.post(
+    "",
+    response_model=UserDetail,
+    status_code=status.HTTP_201_CREATED,
+    summary="Добавить пользователя по Telegram ID",
+)
+async def create_user(user: AdminUser, session: DbSession, payload: UserCreate) -> UserDetail:
+    profile = await lookup_channel_member(payload.telegram_id)
+    created = await create_user_manually(
+        session,
+        user,
+        payload.telegram_id,
+        role=payload.role,
+        username=profile.username if profile else None,
+        first_name=profile.first_name if profile else None,
+        last_name=profile.last_name if profile else None,
+    )
+    await session.commit()
+    return await get_user_detail(session, created.id)
 
 
 @router.get("/{user_id}", response_model=UserDetail, summary="Карточка пользователя")

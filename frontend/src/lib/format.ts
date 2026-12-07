@@ -118,7 +118,7 @@ export function initials(
 }
 
 export function roleLabel(role: Role): string {
-  return { ADMIN: "Администратор", EXECUTOR: "Исполнитель", MANAGER: "Менеджер" }[role];
+  return { NEW: "Новый", ADMIN: "Администратор", EXECUTOR: "Исполнитель", MANAGER: "Менеджер" }[role];
 }
 
 export function statusLabel(status: TransactionStatus): string {

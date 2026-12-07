@@ -6,6 +6,7 @@ from enum import Enum
 
 
 class Role(str, Enum):
+    NEW = "NEW"
     ADMIN = "ADMIN"
     EXECUTOR = "EXECUTOR"
     MANAGER = "MANAGER"
@@ -13,6 +14,7 @@ class Role(str, Enum):
     @property
     def title(self) -> str:
         return {
+            Role.NEW: "Новый",
             Role.ADMIN: "Администратор",
             Role.EXECUTOR: "Исполнитель",
             Role.MANAGER: "Менеджер",
@@ -50,6 +52,7 @@ class ActionType:
     USER_BLOCKED = "USER_BLOCKED"
     USER_UNBLOCKED = "USER_UNBLOCKED"
     USER_DELETED = "USER_DELETED"
+    CHANNEL_MEMBER_ADDED = "CHANNEL_MEMBER_ADDED"
     PUBLICATION_CREATED = "PUBLICATION_CREATED"
     REFERRAL_ACCRUED = "REFERRAL_ACCRUED"
     REFERRAL_PAID = "REFERRAL_PAID"
@@ -67,6 +70,7 @@ ACTION_TITLES: dict[str, str] = {
     ActionType.USER_BLOCKED: "Блокировка",
     ActionType.USER_UNBLOCKED: "Разблокировка",
     ActionType.USER_DELETED: "Удаление пользователя",
+    ActionType.CHANNEL_MEMBER_ADDED: "Подписчик канала добавлен в «Новые»",
     ActionType.PUBLICATION_CREATED: "Публикация в канал",
     ActionType.REFERRAL_ACCRUED: "Реферальное начисление",
     ActionType.REFERRAL_PAID: "Выплата реферальных",

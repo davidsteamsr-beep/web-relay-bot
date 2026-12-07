@@ -246,7 +246,14 @@ export function Badge({
 }
 
 export function RoleBadge({ role }: { role: Role }) {
-  const tone: BadgeTone = role === "ADMIN" ? "silver" : role === "EXECUTOR" ? "outline" : "neutral";
+  const tone: BadgeTone =
+    role === "ADMIN"
+      ? "silver"
+      : role === "EXECUTOR"
+        ? "outline"
+        : role === "NEW"
+          ? "warn"
+          : "neutral";
   return <Badge tone={tone}>{roleLabel(role)}</Badge>;
 }
 

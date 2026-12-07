@@ -1,4 +1,4 @@
-export type Role = "ADMIN" | "EXECUTOR" | "MANAGER";
+export type Role = "NEW" | "ADMIN" | "EXECUTOR" | "MANAGER";
 export type TransactionStatus = "PENDING" | "PAID";
 export type MediaType = "PHOTO" | "VIDEO" | "DOCUMENT" | "LINK";
 export type Money = number | string;
@@ -219,6 +219,11 @@ export interface AccrualPayload {
   deal_code?: string;
   payout_now: boolean;
   note?: string;
+}
+
+export interface UserCreatePayload {
+  telegram_id: number;
+  role?: Role;
 }
 
 export interface UserUpdatePayload {

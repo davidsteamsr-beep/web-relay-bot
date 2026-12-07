@@ -7,13 +7,15 @@ import logging
 
 from aiogram import F, Router
 from aiogram.filters import Command, CommandObject, CommandStart
-from aiogram.types import Message
+from aiogram.types import ChatMemberUpdated, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.core.security import TelegramUser
 from app.db.enums import ActionType, Role
 from app.db.models import User
 from app.services.activity import log_activity
+from app.services.channel_members import JOINED_STATUSES, remember_channel_member
 from app.services.referrals import referral_overview
 from app.services.stats import admin_dashboard
 from app.services.users import apply_referrer, record_referral_click, referral_link_for
@@ -36,6 +38,10 @@ def _display_name(user: User) -> str:
 
 def _welcome_text(user: User) -> str:
     role_hint = {
+        Role.NEW: (
+            "Вы в списке «Новые». Администратор выдаст роль — после этого откроется "
+            "приложение и все разделы."
+        ),
         Role.ADMIN: "Вам доступна полная панель управления: статистика, пользователи, рефералы и настройки.",
         Role.EXECUTOR: "В Mini App можно отправить готовую работу прямо в канал и поделиться реферальной ссылкой.",
         Role.MANAGER: "В Mini App доступны статистика, история начислений и ваша реферальная ссылка.",
@@ -150,6 +156,28 @@ async def cmd_stats(message: Message, session: AsyncSession, db_user: User | Non
         "Подробности — в Mini App."
     )
     await message.answer(text)
+
+
+@router.chat_member()
+async def on_chat_member(update: ChatMemberUpdated, session: AsyncSession) -> None:
+    """Подписчики канала попадают в категорию «Новые» (бот должен быть админом канала)."""
+    channel_id = settings.channel_id_int
+    if channel_id is None or update.chat.id != channel_id:
+        return
+    member = update.new_chat_member
+    if member.status not in JOINED_STATUSES or member.user.is_bot:
+        return
+    await remember_channel_member(
+        session,
+        TelegramUser(
+            id=member.user.id,
+            first_name=member.user.first_name or "",
+            last_name=member.user.last_name,
+            username=member.user.username,
+            language_code=member.user.language_code,
+            is_premium=bool(member.user.is_premium),
+        ),
+    )
 
 
 @router.message(F.text.startswith("/"))

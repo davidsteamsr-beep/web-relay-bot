@@ -33,6 +33,13 @@ class UserDetail(UserOut):
     referral_link: str = ""
 
 
+class UserCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    telegram_id: int = Field(gt=0)
+    role: Role = Role.NEW
+
+
 class UserUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

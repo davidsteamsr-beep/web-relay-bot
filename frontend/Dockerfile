@@ -11,6 +11,10 @@ COPY . .
 ARG VITE_API_BASE_URL=/api/v1
 ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
 
+# Сайт обслуживается с корня контейнера, а не из подпапки GitHub Pages
+ARG VITE_BASE_PATH=/
+ENV VITE_BASE_PATH=${VITE_BASE_PATH}
+
 RUN npm run build
 
 # ── serve ──────────────────────────────────────────────────

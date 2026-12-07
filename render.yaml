@@ -54,6 +54,9 @@ services:
     staticPublishPath: dist
     autoDeployTrigger: commit
     envVars:
+      # Сервис отдаёт сайт с корня домена
+      - key: VITE_BASE_PATH
+        value: /
       # Хост бэкенда: https://<этот-хост>/api/v1
       - key: VITE_API_HOST
         fromService:

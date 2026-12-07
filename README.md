@@ -303,8 +303,28 @@ https://api.telegram.org/bot<BOT_TOKEN>/deleteWebhook?drop_pending_updates=false
 | --- | --- | --- |
 | `VITE_API_HOST` | да | Хост API, например `web-relay-api.onrender.com` (схема `https://` и `/api/v1` добавляются автоматически) |
 | `VITE_API_BASE_URL` | нет | Полный URL API, если он на другом домене: `https://api.example.com/api/v1` |
+| `VITE_BASE_PATH` | нет | Префикс пути сборки: по умолчанию `/web-relay-bot/` (GitHub Pages), Render и Docker задают `/` |
 
 Переменные фронтенда встраиваются **на этапе сборки**: после изменения — **Manual Deploy**.
+
+### GitHub Pages
+
+Сборка по умолчанию рассчитана на репозиторий `web-relay-bot`: `base` равен
+`/web-relay-bot/`, роутер использует тот же префикс. Публикацией занимается
+`.github/workflows/deploy.yml` — при каждом push в `main` он собирает `frontend` и
+выкладывает `dist` на GitHub Pages.
+
+1. **Settings → Pages → Source: GitHub Actions**.
+2. **Settings → Secrets and variables → Actions → Variables → New repository variable**:
+   `VITE_API_BASE_URL` = `https://<адрес-API>.onrender.com/api/v1`.
+3. Push в `main` → через 2–3 минуты сайт откроется на
+   `https://<логин>.github.io/web-relay-bot/`.
+4. В `WEBAPP_URL` у бэкенда на Render укажите `https://<логин>.github.io/web-relay-bot/` —
+   origin для CORS добавится автоматически.
+
+Без переменной `VITE_API_BASE_URL` страница откроется, но запросы уйдут на адрес GitHub
+Pages и приложение покажет ошибку сети. Если репозиторий называется иначе, задайте
+`VITE_BASE_PATH=/<имя-репозитория>/` (и в `vite.config.ts` по умолчанию, и в workflow).
 
 ---
 

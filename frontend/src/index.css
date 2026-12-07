@@ -1,0 +1,345 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    --chrome-line: rgba(255, 255, 255, 0.08);
+    --chrome-line-strong: rgba(255, 255, 255, 0.16);
+  }
+
+  html {
+    background-color: #000;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-ink text-chrome-100 font-sans antialiased;
+    min-height: 100dvh;
+    overscroll-behavior-y: none;
+    text-rendering: optimizeLegibility;
+  }
+
+  #root {
+    min-height: 100dvh;
+  }
+
+  * {
+    scrollbar-width: none;
+  }
+
+  *::-webkit-scrollbar {
+    display: none;
+  }
+
+  ::selection {
+    background: rgba(255, 255, 255, 0.2);
+    color: #fff;
+  }
+
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+
+  :focus-visible {
+    outline: 1px solid rgba(255, 255, 255, 0.5);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .app-bg {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    background:
+      radial-gradient(ellipse 120% 70% at 50% -20%, rgba(255, 255, 255, 0.08), transparent 60%),
+      radial-gradient(ellipse 80% 50% at 100% 100%, rgba(255, 255, 255, 0.04), transparent 65%),
+      #000;
+  }
+
+  .app-bg::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+    opacity: 0.55;
+    pointer-events: none;
+  }
+
+  .ambient-grid {
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+    background-size: 44px 44px;
+    mask-image: radial-gradient(ellipse 80% 60% at 50% 30%, black, transparent 75%);
+    -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 30%, black, transparent 75%);
+  }
+
+  .orb {
+    position: absolute;
+    border-radius: 9999px;
+    filter: blur(2px);
+    background:
+      radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 0.9), rgba(190, 190, 190, 0.35) 18%, rgba(90, 90, 90, 0.15) 38%, rgba(10, 10, 10, 0.95) 68%);
+    box-shadow:
+      inset -18px -24px 50px rgba(0, 0, 0, 0.9),
+      inset 8px 10px 30px rgba(255, 255, 255, 0.24),
+      0 30px 80px rgba(0, 0, 0, 0.8);
+    opacity: 0.5;
+  }
+
+  .glass {
+    background: rgba(14, 14, 14, 0.62);
+    backdrop-filter: blur(22px) saturate(135%);
+    -webkit-backdrop-filter: blur(22px) saturate(135%);
+    border: 1px solid var(--chrome-line);
+  }
+
+  .liquid-card {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    border-radius: 1.5rem;
+    border: 1px solid var(--chrome-line);
+    background-image:
+      radial-gradient(120% 140% at 0% 0%, rgba(255, 255, 255, 0.085), transparent 45%),
+      radial-gradient(90% 120% at 100% 100%, rgba(255, 255, 255, 0.05), transparent 50%),
+      linear-gradient(150deg, #171717 0%, #0a0a0a 48%, #131313 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.07),
+      0 18px 50px -30px rgba(0, 0, 0, 0.95);
+  }
+
+  .liquid-card::before {
+    content: "";
+    position: absolute;
+    top: -60%;
+    left: -20%;
+    width: 80%;
+    height: 160%;
+    background: conic-gradient(
+      from 210deg at 50% 50%,
+      transparent 0deg,
+      rgba(255, 255, 255, 0.09) 40deg,
+      transparent 90deg,
+      rgba(255, 255, 255, 0.05) 160deg,
+      transparent 230deg
+    );
+    filter: blur(22px);
+    transform: rotate(-12deg);
+    pointer-events: none;
+    z-index: -1;
+    opacity: 0.75;
+  }
+
+  .liquid-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), transparent 28%);
+    mask-image: linear-gradient(black, transparent 40%);
+    -webkit-mask-image: linear-gradient(black, transparent 40%);
+  }
+
+  .chrome-text {
+    background-image: linear-gradient(
+      180deg,
+      #ffffff 0%,
+      #f2f2f2 26%,
+      #b9b9b9 46%,
+      #777777 55%,
+      #f4f4f4 74%,
+      #9c9c9c 100%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .chrome-line {
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), transparent);
+  }
+
+  .btn-metal {
+    position: relative;
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 1rem;
+    color: #060606;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    background-image: linear-gradient(180deg, #ffffff 0%, #dedede 38%, #a6a6a6 55%, #efefef 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.95),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.25),
+      0 10px 34px -14px rgba(255, 255, 255, 0.45);
+    transition:
+      box-shadow 240ms ease,
+      transform 160ms ease,
+      filter 240ms ease;
+    touch-action: manipulation;
+  }
+
+  .btn-metal::after {
+    content: "";
+    position: absolute;
+    top: -30%;
+    bottom: -30%;
+    width: 38%;
+    left: -60%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.85), transparent);
+    transform: skewX(-18deg);
+    transition: left 620ms cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+    opacity: 0.55;
+  }
+
+  .btn-metal:hover::after {
+    left: 130%;
+  }
+
+  .btn-metal:hover {
+    box-shadow:
+      inset 0 1px 0 #fff,
+      0 0 0 1px rgba(255, 255, 255, 0.22),
+      0 0 36px rgba(255, 255, 255, 0.22);
+    filter: brightness(1.04);
+  }
+
+  .btn-metal:active {
+    transform: scale(0.985);
+  }
+
+  .btn-ghost {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 1rem;
+    border: 1px solid var(--chrome-line);
+    background: rgba(255, 255, 255, 0.035);
+    color: #e8e8e8;
+    transition:
+      background 200ms ease,
+      border-color 200ms ease,
+      transform 160ms ease;
+  }
+
+  .btn-ghost:hover {
+    background: rgba(255, 255, 255, 0.07);
+    border-color: rgba(255, 255, 255, 0.18);
+  }
+
+  .btn-ghost:active {
+    transform: scale(0.985);
+  }
+
+  .input-dark {
+    width: 100%;
+    border-radius: 1rem;
+    border: 1px solid var(--chrome-line);
+    background: rgba(255, 255, 255, 0.03);
+    padding: 0.85rem 1rem;
+    color: #f5f5f5;
+    transition:
+      border-color 200ms ease,
+      background 200ms ease,
+      box-shadow 200ms ease;
+  }
+
+  .input-dark::placeholder {
+    color: #5d5d5d;
+  }
+
+  .input-dark:focus {
+    outline: none;
+    border-color: rgba(255, 255, 255, 0.28);
+    background: rgba(255, 255, 255, 0.05);
+    box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.04);
+  }
+
+  .hairline {
+    height: 1px;
+    width: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+  }
+
+  .label-caps {
+    @apply text-[10px] font-semibold uppercase tracking-[0.2em] text-chrome-500;
+  }
+
+  .stat-value {
+    @apply font-semibold tracking-[-0.03em] text-white;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .safe-bottom {
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.5rem);
+  }
+
+  .tabbar {
+    background: linear-gradient(180deg, rgba(12, 12, 12, 0.72), rgba(5, 5, 5, 0.92));
+    backdrop-filter: blur(28px) saturate(150%);
+    -webkit-backdrop-filter: blur(28px) saturate(150%);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.08),
+      0 24px 60px -20px rgba(0, 0, 0, 0.9);
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .shimmer {
+    background: linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.03) 25%,
+      rgba(255, 255, 255, 0.08) 37%,
+      rgba(255, 255, 255, 0.03) 63%
+    );
+    background-size: 400% 100%;
+    animation: shimmer 2.2s linear infinite;
+  }
+}
+
+.recharts-wrapper,
+.recharts-surface {
+  outline: none !important;
+}
+
+.recharts-cartesian-axis-tick text {
+  fill: #666 !important;
+  font-size: 10px;
+  font-family: Inter, sans-serif;
+}
+
+.recharts-tooltip-wrapper {
+  outline: none !important;
+}
+
+.recharts-default-tooltip {
+  border-radius: 12px !important;
+}
+
+.tg-scroll-lock {
+  overflow: hidden;
+}

@@ -1,0 +1,76 @@
+import { Navigate, Route, Routes } from "react-router-dom";
+import { AppShell } from "./components/AppShell";
+import { useAuth } from "./store/AuthContext";
+import { GatePage } from "./pages/GatePage";
+import { ProfilePage } from "./pages/shared/ProfilePage";
+import { AdminDashboard } from "./pages/admin/AdminDashboard";
+import { AdminUsers } from "./pages/admin/AdminUsers";
+import { AdminUserDetail } from "./pages/admin/AdminUserDetail";
+import { AdminPublications } from "./pages/admin/AdminPublications";
+import { AdminReferrals } from "./pages/admin/AdminReferrals";
+import { AdminMore } from "./pages/admin/AdminMore";
+import { AdminActivity } from "./pages/admin/AdminActivity";
+import { AdminSettings } from "./pages/admin/AdminSettings";
+import { ExecutorHome } from "./pages/executor/ExecutorHome";
+import { ExecutorPublications } from "./pages/executor/ExecutorPublications";
+import { SubmitWork } from "./pages/executor/SubmitWork";
+import { ExecutorReferral } from "./pages/executor/ExecutorReferral";
+import { ManagerHome } from "./pages/manager/ManagerHome";
+import { ManagerReferral } from "./pages/manager/ManagerReferral";
+import { ManagerEarnings } from "./pages/manager/ManagerEarnings";
+
+function AdminRoutes() {
+  return (
+    <Routes>
+      <Route path="/" element={<AdminDashboard />} />
+      <Route path="/users" element={<AdminUsers />} />
+      <Route path="/users/:id" element={<AdminUserDetail />} />
+      <Route path="/publications" element={<AdminPublications />} />
+      <Route path="/referrals" element={<AdminReferrals />} />
+      <Route path="/more" element={<AdminMore />} />
+      <Route path="/activity" element={<AdminActivity />} />
+      <Route path="/settings" element={<AdminSettings />} />
+      <Route path="/profile" element={<ProfilePage />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}
+
+function ExecutorRoutes() {
+  return (
+    <Routes>
+      <Route path="/" element={<ExecutorHome />} />
+      <Route path="/publications" element={<ExecutorPublications />} />
+      <Route path="/submit" element={<SubmitWork />} />
+      <Route path="/referral" element={<ExecutorReferral />} />
+      <Route path="/profile" element={<ProfilePage />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}
+
+function ManagerRoutes() {
+  return (
+    <Routes>
+      <Route path="/" element={<ManagerHome />} />
+      <Route path="/referral" element={<ManagerReferral />} />
+      <Route path="/earnings" element={<ManagerEarnings />} />
+      <Route path="/profile" element={<ProfilePage />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}
+
+export default function App() {
+  const { status, user, error, retry } = useAuth();
+
+  if (status !== "ready" || !user) {
+    return <GatePage error={error} onRetry={retry} loading={status === "loading"} />;
+  }
+
+  return (
+    <AppShell>
+      {user.role === "ADMIN" ? <AdminRoutes /> : user.role === "EXECUTOR" ? <ExecutorRoutes /> : <ManagerRoutes />}
+    </AppShell>
+  );
+}

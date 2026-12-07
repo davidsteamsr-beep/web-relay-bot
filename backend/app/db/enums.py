@@ -1,0 +1,75 @@
+"""Перечисления предметной области."""
+
+from __future__ import annotations
+
+from enum import Enum
+
+
+class Role(str, Enum):
+    ADMIN = "ADMIN"
+    EXECUTOR = "EXECUTOR"
+    MANAGER = "MANAGER"
+
+    @property
+    def title(self) -> str:
+        return {
+            Role.ADMIN: "Администратор",
+            Role.EXECUTOR: "Исполнитель",
+            Role.MANAGER: "Менеджер",
+        }[self]
+
+
+class TransactionStatus(str, Enum):
+    PENDING = "PENDING"
+    PAID = "PAID"
+
+    @property
+    def title(self) -> str:
+        return {
+            TransactionStatus.PENDING: "Ожидает выплаты",
+            TransactionStatus.PAID: "Выплачено",
+        }[self]
+
+
+class MediaType(str, Enum):
+    PHOTO = "PHOTO"
+    VIDEO = "VIDEO"
+    DOCUMENT = "DOCUMENT"
+    LINK = "LINK"
+
+
+class ActionType:
+    """Типы событий журнала. Хранятся строкой для расширяемости."""
+
+    BOT_START = "BOT_START"
+    LOGIN = "LOGIN"
+    REFERRAL_CLICK = "REFERRAL_CLICK"
+    REFERRAL_ATTACHED = "REFERRAL_ATTACHED"
+    USER_CREATED = "USER_CREATED"
+    ROLE_CHANGED = "ROLE_CHANGED"
+    USER_BLOCKED = "USER_BLOCKED"
+    USER_UNBLOCKED = "USER_UNBLOCKED"
+    USER_DELETED = "USER_DELETED"
+    PUBLICATION_CREATED = "PUBLICATION_CREATED"
+    REFERRAL_ACCRUED = "REFERRAL_ACCRUED"
+    REFERRAL_PAID = "REFERRAL_PAID"
+    SETTINGS_UPDATED = "SETTINGS_UPDATED"
+    ADMIN_GRANTED = "ADMIN_GRANTED"
+
+
+ACTION_TITLES: dict[str, str] = {
+    ActionType.BOT_START: "Запуск бота",
+    ActionType.LOGIN: "Вход в Mini App",
+    ActionType.REFERRAL_CLICK: "Переход по реферальной ссылке",
+    ActionType.REFERRAL_ATTACHED: "Привязка реферала",
+    ActionType.USER_CREATED: "Регистрация",
+    ActionType.ROLE_CHANGED: "Смена роли",
+    ActionType.USER_BLOCKED: "Блокировка",
+    ActionType.USER_UNBLOCKED: "Разблокировка",
+    ActionType.USER_DELETED: "Удаление пользователя",
+    ActionType.PUBLICATION_CREATED: "Публикация в канал",
+    ActionType.REFERRAL_ACCRUED: "Реферальное начисление",
+    ActionType.REFERRAL_PAID: "Выплата реферальных",
+    ActionType.SETTINGS_UPDATED: "Изменение настроек",
+    ActionType.ADMIN_GRANTED: "Выдача прав администратора",
+}

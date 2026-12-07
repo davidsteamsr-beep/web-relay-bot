@@ -1,0 +1,174 @@
+"""Настройки приложения (pydantic-settings)."""
+
+from __future__ import annotations
+
+import hashlib
+import logging
+import os
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+logger = logging.getLogger(__name__)
+
+WEBHOOK_PATH = "/api/v1/telegram/webhook"
+
+
+def parse_id_list(raw: str | None) -> list[int]:
+    """Парсит строку '1, 2, 3' в список int, игнорируя мусор."""
+    result: list[int] = []
+    for chunk in (raw or "").replace(";", ",").split(","):
+        chunk = chunk.strip()
+        if not chunk:
+            continue
+        try:
+            result.append(int(chunk))
+        except ValueError:
+            logger.warning("Некорректный Telegram ID в конфиге: %r", chunk)
+    return result
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=(".env", "../.env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+        case_sensitive=False,
+    )
+
+    # Приложение
+    app_name: str = "WEB RELAY"
+    app_env: Literal["development", "production", "test"] = "production"
+    debug: bool = False
+    api_host: str = "0.0.0.0"
+    api_port: int = 8000
+    timezone: str = "Europe/Moscow"
+
+    # Безопасность
+    secret_key: str = "change_me_to_a_long_random_string"
+    jwt_algorithm: str = "HS256"
+    jwt_expire_minutes: int = 60 * 24 * 7
+    initdata_max_age_seconds: int = 86400
+    cors_origins: str = "http://localhost:5173,http://localhost:8080"
+
+    # Telegram
+    bot_token: str = ""
+    bot_username: str = ""
+    admin_ids: str = ""
+    channel_id: str = ""
+    webapp_url: str = ""
+    # polling — локальная разработка, webhook — Render/VPS
+    bot_mode: Literal["polling", "webhook"] = "polling"
+    # Публичный адрес бэкенда для вебхука. На Render берётся из RENDER_EXTERNAL_URL.
+    webhook_base_url: str = ""
+    # Секрет заголовка X-Telegram-Bot-Api-Secret-Token (если пусто — выводится из SECRET_KEY)
+    webhook_secret: str = ""
+
+    # База данных
+    database_url: str = "sqlite+aiosqlite:///./webrelay.db"
+
+    # Рефералка
+    referral_percent: float = 10.0
+
+    # Медиа
+    media_dir: Path = Path("./media")
+    max_upload_mb: int = 20
+
+    # Локальная авторизация без Telegram (только development)
+    dev_auth_secret: str = ""
+
+    @field_validator("database_url")
+    @classmethod
+    def _normalize_database_url(cls, value: str) -> str:
+        """Принимает строку Supabase как есть: postgresql:// -> psycopg 3."""
+        value = value.strip()
+        for prefix in ("postgres://", "postgresql://"):
+            if value.startswith(prefix):
+                return "postgresql+psycopg://" + value[len(prefix):]
+        return value
+
+    @field_validator("webapp_url", "webhook_base_url")
+    @classmethod
+    def _normalize_base_url(cls, value: str) -> str:
+        """Приводит адрес к https://host без завершающего слэша."""
+        value = (value or "").strip().rstrip("/")
+        if value and "://" not in value:
+            value = f"https://{value}"
+        return value
+
+    @field_validator("referral_percent")
+    @classmethod
+    def _clamp_percent(cls, value: float) -> float:
+        if value < 0:
+            return 0.0
+        if value > 10:
+            logger.warning("REFERRAL_PERCENT=%s превышает 10%%, ограничено до 10", value)
+            return 10.0
+        return round(value, 2)
+
+    @property
+    def admin_id_list(self) -> list[int]:
+        return parse_id_list(self.admin_ids)
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def is_development(self) -> bool:
+        return self.app_env == "development"
+
+    @property
+    def dev_auth_enabled(self) -> bool:
+        return self.is_development and bool(self.dev_auth_secret)
+
+    @property
+    def channel_id_int(self) -> int | None:
+        raw = (self.channel_id or "").strip()
+        if not raw:
+            return None
+        try:
+            return int(raw)
+        except ValueError:
+            logger.error("CHANNEL_ID должен быть числом, получено: %r", raw)
+            return None
+
+    @property
+    def normalized_bot_username(self) -> str:
+        return self.bot_username.strip().lstrip("@")
+
+    @property
+    def max_upload_bytes(self) -> int:
+        return self.max_upload_mb * 1024 * 1024
+
+    @property
+    def is_postgres(self) -> bool:
+        return self.database_url.startswith(("postgresql", "postgres"))
+
+    @property
+    def webhook_public_url(self) -> str:
+        """Полный публичный URL вебхука для Telegram."""
+        base = self.webhook_base_url or os.environ.get("RENDER_EXTERNAL_URL", "").strip().rstrip("/")
+        return f"{base}{WEBHOOK_PATH}" if base else ""
+
+    @property
+    def webhook_secret_token(self) -> str:
+        """Секрет вебхука (A-Z, a-z, 0-9, _, -)."""
+        if self.webhook_secret:
+            return self.webhook_secret
+        return hashlib.sha256(f"{self.secret_key}:telegram".encode()).hexdigest()[:48]
+
+    @property
+    def webhook_enabled(self) -> bool:
+        return bool(self.bot_mode == "webhook" and self.bot_token and self.webhook_public_url)
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    return Settings()
+
+
+settings = get_settings()

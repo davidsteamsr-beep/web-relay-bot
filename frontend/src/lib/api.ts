@@ -1,0 +1,297 @@
+import type {
+  AccrualPayload,
+  AccrualResult,
+  ActivityFilters,
+  ActivityItem,
+  ActivityTypeOption,
+  AdminDashboard,
+  AppSettings,
+  AuthResponse,
+  ExecutorDashboard,
+  ManagerDashboard,
+  MeResponse,
+  Page,
+  Publication,
+  PublicationFilters,
+  ReferralOverview,
+  ReferralSummary,
+  ReferralTransaction,
+  Role,
+  TransactionStatus,
+  User,
+  UserDetail,
+  UserFilters,
+  UserUpdatePayload,
+} from "./types";
+
+const apiHost = import.meta.env.VITE_API_HOST as string | undefined;
+const API_BASE = (
+  import.meta.env.VITE_API_BASE_URL ||
+  (apiHost ? `https://${apiHost}/api/v1` : "/api/v1")
+).replace(/\/+$/, "");
+const TOKEN_KEY = "webrelay.access_token";
+
+let token: string | null = localStorage.getItem(TOKEN_KEY);
+let reauthHandler: (() => Promise<void>) | null = null;
+let reauthInFlight: Promise<void> | null = null;
+
+export class ApiError extends Error {
+  status: number;
+  payload: unknown;
+
+  constructor(message: string, status: number, payload?: unknown) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.payload = payload;
+  }
+}
+
+export function setToken(next: string | null): void {
+  token = next;
+  if (next) localStorage.setItem(TOKEN_KEY, next);
+  else localStorage.removeItem(TOKEN_KEY);
+}
+
+export function getToken(): string | null {
+  return token;
+}
+
+export function setReauthHandler(handler: (() => Promise<void>) | null): void {
+  reauthHandler = handler;
+}
+
+export function extractErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) return error.message;
+  if (error instanceof Error) return error.message;
+  return "Неизвестная ошибка";
+}
+
+function detailMessage(data: unknown, status: number): string {
+  if (typeof data === "string" && data.trim()) return data;
+  if (data && typeof data === "object" && "detail" in data) {
+    const detail = (data as { detail: unknown }).detail;
+    if (typeof detail === "string") return detail;
+    if (Array.isArray(detail)) {
+      const messages = detail
+        .map((item) => {
+          if (item && typeof item === "object" && "msg" in item) {
+            return String((item as { msg: unknown }).msg);
+          }
+          return String(item);
+        })
+        .filter(Boolean);
+      if (messages.length) return messages.join("; ");
+    }
+  }
+  if (status === 0) return "Сервер недоступен. Проверьте соединение.";
+  if (status === 401) return "Сессия истекла. Откройте приложение заново.";
+  if (status === 403) return "Недостаточно прав для этого действия.";
+  if (status === 404) return "Данные не найдены.";
+  return `Ошибка сервера (${status})`;
+}
+
+async function rawRequest<T>(path: string, init: RequestInit): Promise<T> {
+  const headers = new Headers(init.headers);
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  const isForm = typeof FormData !== "undefined" && init.body instanceof FormData;
+  if (init.body && !isForm && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, { ...init, headers });
+  } catch {
+    throw new ApiError("Сервер недоступен. Проверьте соединение.", 0);
+  }
+
+  const text = await response.text();
+  let data: unknown = null;
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = text;
+    }
+  }
+
+  if (!response.ok) {
+    throw new ApiError(detailMessage(data, response.status), response.status, data);
+  }
+  return data as T;
+}
+
+async function request<T>(path: string, init: RequestInit = {}, allowRetry = true): Promise<T> {
+  try {
+    return await rawRequest<T>(path, init);
+  } catch (error) {
+    const isAuthCall = path.startsWith("/auth/");
+    if (
+      error instanceof ApiError &&
+      error.status === 401 &&
+      allowRetry &&
+      !isAuthCall &&
+      reauthHandler
+    ) {
+      if (!reauthInFlight) {
+        reauthInFlight = reauthHandler().finally(() => {
+          reauthInFlight = null;
+        });
+      }
+      await reauthInFlight;
+      return request<T>(path, init, false);
+    }
+    throw error;
+  }
+}
+
+function qs(params: Record<string, unknown>): string {
+  const search = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value === undefined || value === null || value === "") return;
+    search.set(key, String(value));
+  });
+  const query = search.toString();
+  return query ? `?${query}` : "";
+}
+
+function jsonInit(method: string, body: unknown): RequestInit {
+  return { method, body: JSON.stringify(body) };
+}
+
+export function mediaUrl(path: string | null | undefined): string {
+  if (!path) return "";
+  if (/^https?:\/\//i.test(path)) return path;
+  if (/^https?:\/\//i.test(API_BASE)) {
+    return new URL(path, API_BASE).toString();
+  }
+  return path;
+}
+
+export const api = {
+  // ── Авторизация ────────────────────────────────────────────
+  authTelegram(initData: string): Promise<AuthResponse> {
+    return request<AuthResponse>("/auth/telegram", jsonInit("POST", { initData }));
+  },
+  authDev(telegramId: number, secret: string): Promise<AuthResponse> {
+    return request<AuthResponse>("/auth/dev", {
+      method: "POST",
+      headers: { "X-Dev-Secret": secret },
+      body: JSON.stringify({ telegram_id: telegramId }),
+    });
+  },
+  me(): Promise<MeResponse> {
+    return request<MeResponse>("/me");
+  },
+  myActivity(page = 1, pageSize = 20): Promise<Page<ActivityItem>> {
+    return request<Page<ActivityItem>>(`/me/activity${qs({ page, page_size: pageSize })}`);
+  },
+
+  // ── Дашборды ───────────────────────────────────────────────
+  adminDashboard(): Promise<AdminDashboard> {
+    return request<AdminDashboard>("/stats/admin");
+  },
+  executorDashboard(): Promise<ExecutorDashboard> {
+    return request<ExecutorDashboard>("/stats/executor");
+  },
+  managerDashboard(): Promise<ManagerDashboard> {
+    return request<ManagerDashboard>("/stats/manager");
+  },
+
+  // ── Пользователи (ADMIN) ───────────────────────────────────
+  users(filters: UserFilters): Promise<Page<User>> {
+    return request<Page<User>>(`/users${qs({ ...filters })}`);
+  },
+  userDetail(id: number): Promise<UserDetail> {
+    return request<UserDetail>(`/users/${id}`);
+  },
+  updateUser(id: number, payload: UserUpdatePayload): Promise<UserDetail> {
+    return request<UserDetail>(`/users/${id}`, jsonInit("PATCH", payload));
+  },
+  deleteUser(id: number): Promise<{ detail: string; ok: boolean }> {
+    return request<{ detail: string; ok: boolean }>(`/users/${id}`, { method: "DELETE" });
+  },
+  userActivity(id: number, page = 1, pageSize = 30): Promise<Page<ActivityItem>> {
+    return request<Page<ActivityItem>>(`/users/${id}/activity${qs({ page, page_size: pageSize })}`);
+  },
+  userInvited(id: number): Promise<User[]> {
+    return request<User[]>(`/users/${id}/invited`);
+  },
+  userTransactions(
+    id: number,
+    direction: "earned" | "deals" = "earned",
+    page = 1,
+    pageSize = 20,
+  ): Promise<Page<ReferralTransaction>> {
+    return request<Page<ReferralTransaction>>(
+      `/users/${id}/transactions${qs({ direction, page, page_size: pageSize })}`,
+    );
+  },
+  userPublications(id: number, page = 1, pageSize = 20): Promise<Page<Publication>> {
+    return request<Page<Publication>>(`/users/${id}/publications${qs({ page, page_size: pageSize })}`);
+  },
+
+  // ── Публикации ─────────────────────────────────────────────
+  publications(filters: PublicationFilters): Promise<Page<Publication>> {
+    return request<Page<Publication>>(`/publications${qs({ ...filters })}`);
+  },
+  submitPublication(form: FormData): Promise<Publication> {
+    return request<Publication>("/publications", { method: "POST", body: form });
+  },
+  publication(id: number): Promise<Publication> {
+    return request<Publication>(`/publications/${id}`);
+  },
+
+  // ── Рефералы ───────────────────────────────────────────────
+  referralOverview(): Promise<ReferralOverview> {
+    return request<ReferralOverview>("/referrals/overview");
+  },
+  myReferral(): Promise<ReferralOverview> {
+    return request<ReferralOverview>("/me/referral");
+  },
+  myTransactions(
+    page = 1,
+    pageSize = 20,
+    status?: TransactionStatus,
+  ): Promise<Page<ReferralTransaction>> {
+    return request<Page<ReferralTransaction>>(
+      `/me/transactions${qs({ page, page_size: pageSize, status })}`,
+    );
+  },
+  referrals(params: {
+    status?: TransactionStatus;
+    search?: string;
+    page?: number;
+    page_size?: number;
+  }): Promise<Page<ReferralTransaction>> {
+    return request<Page<ReferralTransaction>>(`/referrals${qs({ ...params })}`);
+  },
+  referralSummary(): Promise<ReferralSummary> {
+    return request<ReferralSummary>("/referrals/summary");
+  },
+  accrue(payload: AccrualPayload): Promise<AccrualResult> {
+    return request<AccrualResult>("/referrals/accruals", jsonInit("POST", payload));
+  },
+  setTransactionStatus(id: number, status: TransactionStatus): Promise<ReferralTransaction> {
+    return request<ReferralTransaction>(`/referrals/${id}/status`, jsonInit("PATCH", { status }));
+  },
+
+  // ── Журнал (ADMIN) ─────────────────────────────────────────
+  activity(filters: ActivityFilters): Promise<Page<ActivityItem>> {
+    return request<Page<ActivityItem>>(`/activity${qs({ ...filters })}`);
+  },
+  activityTypes(): Promise<ActivityTypeOption[]> {
+    return request<ActivityTypeOption[]>("/activity/types");
+  },
+
+  // ── Настройки (ADMIN) ──────────────────────────────────────
+  settings(): Promise<AppSettings> {
+    return request<AppSettings>("/settings");
+  },
+  updateSettings(referralPercent: number): Promise<AppSettings> {
+    return request<AppSettings>("/settings", jsonInit("PUT", { referral_percent: referralPercent }));
+  },
+};
+
+export type { Role };

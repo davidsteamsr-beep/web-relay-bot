@@ -21,21 +21,16 @@ import {
   StatCard,
 } from "../../components/ui";
 import { api } from "../../lib/api";
-import { formatNumber, greeting, plural } from "../../lib/format";
+import { formatNumber, plural } from "../../lib/format";
 import { useApi } from "../../lib/useApi";
-import { useAuth } from "../../store/AuthContext";
 
 export function ExecutorHome() {
-  const { user } = useAuth();
   const navigate = useNavigate();
   const { data, loading, error, refresh } = useApi(() => api.executorDashboard(), []);
 
   return (
     <div>
-      <PageHeader
-        title={`${greeting()}, ${user?.first_name || "друг"}`}
-        subtitle="Работы и рефералка"
-      />
+      <PageHeader subtitle="Работы и рефералка" />
 
       {loading && !data ? (
         <div className="space-y-3">

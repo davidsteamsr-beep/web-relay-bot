@@ -137,26 +137,6 @@ export function Card({
   );
 }
 
-export function Brand({ compact = false }: { compact?: boolean }) {
-  return (
-    <div className="flex items-center gap-2.5">
-      <img
-        src={`${import.meta.env.BASE_URL}favicon.svg`}
-        alt=""
-        className="h-8 w-8 rounded-[9px] ring-1 ring-white/10"
-      />
-      <p
-        className={cn(
-          "font-semibold tracking-[-0.01em] text-white",
-          compact ? "text-[13px]" : "text-[16px]",
-        )}
-      >
-        web relay
-      </p>
-    </div>
-  );
-}
-
 export function PageHeader({
   eyebrow,
   title,
@@ -167,7 +147,7 @@ export function PageHeader({
   className,
 }: {
   eyebrow?: string;
-  title: string;
+  title?: string;
   subtitle?: string;
   onBack?: () => void;
   backLabel?: string;
@@ -189,8 +169,12 @@ export function PageHeader({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           {eyebrow ? <p className="label-caps mb-1">{eyebrow}</p> : null}
-          <h1 className="text-[34px] font-bold leading-[1.06] tracking-[-0.03em] text-white">{title}</h1>
-          {subtitle ? <p className="mt-1.5 text-[15px] leading-snug text-chrome-500">{subtitle}</p> : null}
+          {title ? (
+            <h1 className="text-[34px] font-bold leading-[1.06] tracking-[-0.03em] text-white">{title}</h1>
+          ) : null}
+          {subtitle ? (
+            <p className={cn("text-[15px] leading-snug text-chrome-500", title && "mt-1.5")}>{subtitle}</p>
+          ) : null}
         </div>
         {right ? <div className="mt-1 shrink-0">{right}</div> : null}
       </div>

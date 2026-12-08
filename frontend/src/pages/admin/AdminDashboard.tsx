@@ -9,13 +9,11 @@ import {
   SectionHeader,
   StatCard,
 } from "../../components/ui";
-import { formatMoney, formatNumber, greeting } from "../../lib/format";
+import { formatMoney, formatNumber } from "../../lib/format";
 import { api } from "../../lib/api";
 import { useApi } from "../../lib/useApi";
-import { useAuth } from "../../store/AuthContext";
 
 export function AdminDashboard() {
-  const { user } = useAuth();
   const navigate = useNavigate();
   const { data, loading, error, refresh } = useApi(() => api.adminDashboard(), []);
 
@@ -28,7 +26,6 @@ export function AdminDashboard() {
   return (
     <div>
       <PageHeader
-        title={`${greeting()}, ${user?.first_name || "администратор"}`}
         subtitle={today.charAt(0).toUpperCase() + today.slice(1)}
         right={
           <Badge tone="silver" dot>

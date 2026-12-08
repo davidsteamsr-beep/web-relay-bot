@@ -1,10 +1,11 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { displayName, greeting } from "../lib/format";
 import { useAuth } from "../store/AuthContext";
 import { Background } from "./Background";
 import { TabBar } from "./TabBar";
-import { Avatar, Brand } from "./ui";
+import { Avatar } from "./ui";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { user } = useAuth();
@@ -23,13 +24,17 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Background />
       <div className="mx-auto w-full max-w-[430px] px-4 pb-[calc(104px+env(safe-area-inset-bottom))] pt-[calc(env(safe-area-inset-top)+10px)]">
         <header
-          className={`mb-3 flex items-center ${isHome ? "justify-end" : "justify-between"}`}
+          className={`mb-4 flex items-start gap-3 ${isHome ? "justify-between" : "justify-end"}`}
         >
-          {isHome ? null : <Brand />}
+          {isHome ? (
+            <h1 className="min-w-0 flex-1 text-[34px] font-bold leading-[1.06] tracking-[-0.03em] text-white">
+              {greeting()}, {user.first_name || displayName(user)}
+            </h1>
+          ) : null}
           <Link
             to="/profile"
             aria-label="Профиль"
-            className="rounded-full transition active:scale-95"
+            className="shrink-0 rounded-full transition active:scale-95"
           >
             <Avatar user={user} size="sm" />
           </Link>

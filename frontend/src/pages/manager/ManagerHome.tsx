@@ -19,21 +19,16 @@ import {
   StatCard,
 } from "../../components/ui";
 import { api } from "../../lib/api";
-import { displayName, formatMoney, formatNumber, greeting } from "../../lib/format";
+import { displayName, formatMoney, formatNumber } from "../../lib/format";
 import { useApi } from "../../lib/useApi";
-import { useAuth } from "../../store/AuthContext";
 
 export function ManagerHome() {
-  const { user } = useAuth();
   const navigate = useNavigate();
   const { data, loading, error, refresh } = useApi(() => api.managerDashboard(), []);
 
   return (
     <div>
-      <PageHeader
-        title={`${greeting()}, ${user?.first_name || "друг"}`}
-        subtitle="Сделки и комиссии"
-      />
+      <PageHeader subtitle="Сделки и комиссии" />
 
       {loading && !data ? (
         <div className="space-y-3">

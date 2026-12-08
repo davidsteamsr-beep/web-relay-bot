@@ -1,13 +1,5 @@
 import { motion } from "framer-motion";
-import {
-  Activity,
-  ChevronRight,
-  Copy,
-  Send,
-  Settings2,
-  ShieldCheck,
-  Users,
-} from "lucide-react";
+import { Activity, ChevronRight, Settings2, ShieldCheck, Users } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { ActivityFeed } from "../../components/ActivityFeed";
 import {
@@ -21,42 +13,17 @@ import {
   SectionHeader,
 } from "../../components/ui";
 import { api } from "../../lib/api";
-import {
-  displayName,
-  formatDate,
-  formatFullDate,
-  formatNumber,
-  relativeTime,
-  roleLabel,
-} from "../../lib/format";
-import { haptic, openTelegramLink } from "../../lib/telegram";
+import { displayName, formatDate, formatFullDate, formatNumber, roleLabel } from "../../lib/format";
 import { usePaged } from "../../lib/usePaged";
 import { useAuth } from "../../store/AuthContext";
-import { useToast } from "../../store/ToastContext";
 
 export function ProfilePage() {
-  const { user, referralLink, roleTitle, botUsername } = useAuth();
+  const { user, referralLink, roleTitle } = useAuth();
   const navigate = useNavigate();
-  const toast = useToast();
-  const { items, loading, error, refresh } = usePaged(
-    (page) => api.myActivity(page, 20),
-    "my-activity",
-  );
 
   if (!user) return null;
 
   const isAdmin = user.role === "ADMIN";
-  const isExecutor = user.role === "EXECUTOR";
-
-  const copyLink = async () => {
-    haptic("light");
-    try {
-      await navigator.clipboard.writeText(referralLink);
-      toast.success("Ссылка скопирована");
-    } catch {
-      toast.error("Не удалось скопировать");
-    }
-  };
 
   return (
     <div>
@@ -82,30 +49,21 @@ export function ProfilePage() {
           ) : null}
         </div>
 
-        <div className="mt-5 grid w-full max-w-[320px] grid-cols-3 gap-2">
-          <ProfileAction icon={Copy} label="Ссылка" onClick={() => void copyLink()} />
-          <ProfileAction
-            icon={Send}
-            label="Бот"
-            disabled={!botUsername}
-            onClick={() => botUsername && openTelegramLink(`https://t.me/${botUsername}`)}
-          />
-          <ProfileAction
-            icon={isAdmin ? Settings2 : Users}
-            label={isAdmin ? "Настройки" : "Рефералы"}
-            onClick={() => navigate(isAdmin ? "/settings" : "/referral")}
-          />
-        </div>
+        {isAdmin ? (
+          <div className="mt-5 flex justify-center">
+            <ProfileAction
+              icon={Settings2}
+              label="Настройки"
+              onClick={() => navigate("/settings")}
+            />
+          </div>
+        ) : null}
       </motion.div>
 
       <div className="mt-5 overflow-hidden rounded-[18px] bg-[#1c1c1e]">
         <InfoRow label="Telegram ID" value={user.telegram_id ?? "не привязан"} mono />
         <InfoRow label="Роль" value={roleTitle || roleLabel(user.role)} />
         <InfoRow label="В системе с" value={formatFullDate(user.created_at)} />
-        <InfoRow
-          label="Был в сети"
-          value={user.last_seen_at ? relativeTime(user.last_seen_at) : "ни разу"}
-        />
       </div>
 
       <div className="mt-2 overflow-hidden rounded-[18px] bg-[#1c1c1e]">
@@ -138,18 +96,7 @@ export function ProfilePage() {
 
       <CopyField value={referralLink} label="Ваша ссылка" className="mt-2" />
 
-      <section className="mt-5">
-        <SectionHeader title="Мои действия" />
-        {loading ? (
-          <ListSkeleton rows={4} />
-        ) : error ? (
-          <ErrorState message={error} onRetry={refresh} />
-        ) : items.length === 0 ? (
-          <EmptyState icon={Activity} title="Пока пусто" />
-        ) : (
-          <ActivityFeed items={items} showUser={false} />
-        )}
-      </section>
+      {isAdmin ? <MyActions /> : null}
 
       <div className="mt-6 flex items-center justify-center gap-1.5 text-[10px] uppercase tracking-[0.2em] text-chrome-700">
         <ShieldCheck className="h-3 w-3" />
@@ -159,23 +106,42 @@ export function ProfilePage() {
   );
 }
 
+function MyActions() {
+  const { items, loading, error, refresh } = usePaged(
+    (page) => api.myActivity(page, 20),
+    "my-activity",
+  );
+
+  return (
+    <section className="mt-5">
+      <SectionHeader title="Мои действия" />
+      {loading ? (
+        <ListSkeleton rows={4} />
+      ) : error ? (
+        <ErrorState message={error} onRetry={refresh} />
+      ) : items.length === 0 ? (
+        <EmptyState icon={Activity} title="Пока пусто" />
+      ) : (
+        <ActivityFeed items={items} showUser={false} />
+      )}
+    </section>
+  );
+}
+
 function ProfileAction({
   icon: Icon,
   label,
   onClick,
-  disabled,
 }: {
-  icon: typeof Copy;
+  icon: typeof Settings2;
   label: string;
   onClick: () => void;
-  disabled?: boolean;
 }) {
   return (
     <button
       type="button"
-      disabled={disabled}
       onClick={onClick}
-      className="flex flex-col items-center gap-1.5 rounded-2xl py-1 transition active:scale-95 disabled:opacity-40"
+      className="flex flex-col items-center gap-1.5 rounded-2xl py-1 transition active:scale-95"
     >
       <span className="flex h-[54px] w-[54px] items-center justify-center rounded-full bg-[#1c1c1e]">
         <Icon className="h-[21px] w-[21px] text-white" strokeWidth={1.8} />

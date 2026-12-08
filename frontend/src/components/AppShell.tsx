@@ -16,12 +16,16 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   if (!user) return null;
 
+  const isHome = location.pathname === "/";
+
   return (
     <div className="relative min-h-[100dvh]">
       <Background />
       <div className="mx-auto w-full max-w-[430px] px-4 pb-[calc(104px+env(safe-area-inset-bottom))] pt-[calc(env(safe-area-inset-top)+10px)]">
-        <header className="mb-3 flex items-center justify-between">
-          <Brand />
+        <header
+          className={`mb-3 flex items-center ${isHome ? "justify-end" : "justify-between"}`}
+        >
+          {isHome ? null : <Brand />}
           <Link
             to="/profile"
             aria-label="Профиль"

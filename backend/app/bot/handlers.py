@@ -16,9 +16,8 @@ from app.db.enums import ActionType, Role
 from app.db.models import User
 from app.services.activity import log_activity
 from app.services.channel_members import JOINED_STATUSES, remember_channel_member
-from app.services.referrals import referral_overview
 from app.services.stats import admin_dashboard
-from app.services.users import apply_referrer, record_referral_click, referral_link_for
+from app.services.users import apply_referrer, record_referral_click
 
 logger = logging.getLogger(__name__)
 router = Router(name="main")
@@ -37,28 +36,12 @@ def _display_name(user: User) -> str:
 
 
 def _welcome_text(user: User) -> str:
-    role_hint = {
-        Role.NEW: (
-            "Вы в списке «Новые». Администратор выдаст роль — после этого откроется "
-            "приложение и все разделы."
-        ),
-        Role.ADMIN: "Вам доступна полная панель управления: статистика, пользователи, рефералы и настройки.",
-        Role.EXECUTOR: "В Mini App можно отправить готовую работу прямо в канал и поделиться реферальной ссылкой.",
-        Role.MANAGER: "В Mini App доступны статистика, история начислений и ваша реферальная ссылка.",
-    }[user.role]
-    lines = [
-        "🖤 <b>WEB RELAY</b>",
-        "<i>Внутренняя CRM агентства</i>",
-        "",
-        f"Привет, <b>{_display_name(user)}</b>!",
-        f"Ваша роль: <b>{user.role.title}</b>",
-        "",
-        role_hint,
-    ]
-    if user.role is Role.MANAGER and referral_link_for(user):
-        lines += ["", f'Ваша реферальная ссылка:\n<code>{html.escape(referral_link_for(user))}</code>']
-    lines += ["", "Нажмите кнопку ниже, чтобы открыть приложение."]
-    return "\n".join(lines)
+    return (
+        "🖤 <b>WEB RELAY</b>\n"
+        "<i>Внутренняя CRM агентства</i>\n"
+        "\n"
+        f"{_display_name(user)}, ваша роль: <b>{user.role.title}</b>"
+    )
 
 
 @router.message(CommandStart())

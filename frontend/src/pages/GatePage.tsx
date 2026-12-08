@@ -19,6 +19,7 @@ export function GatePage({
         alt=""
         draggable={false}
         className="absolute inset-0 h-full w-full object-cover"
+        style={{ transform: "translateY(calc(-1 * clamp(16px, 4dvh, 44px))) scale(1.08)" }}
       />
       <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/45 to-transparent" />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-black/85 to-transparent" />
@@ -70,7 +71,7 @@ export function GatePage({
         </motion.div>
       ) : null}
 
-      <div className="absolute inset-x-0 bottom-7 flex items-center justify-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.22em] text-white/35">
+      <div className="absolute inset-x-0 bottom-[calc(18px+env(safe-area-inset-bottom))] flex items-center justify-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.22em] text-white/35">
         Telegram Mini App
       </div>
     </div>

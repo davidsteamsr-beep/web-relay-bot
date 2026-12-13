@@ -60,6 +60,32 @@ export interface MeResponse {
   bot_username: string;
 }
 
+export type CommunityMembership = "none" | "pending" | "member";
+
+export interface CommunityInsideItem {
+  icon: string;
+  title: string;
+  text: string;
+}
+
+export interface CommunityInside {
+  title: string;
+  intro: string;
+  items: CommunityInsideItem[];
+  footer: string;
+}
+
+export interface Community {
+  title: string;
+  kicker: string;
+  meta: string;
+  invite_url: string;
+  reviews_url: string;
+  support_url: string;
+  inside: CommunityInside;
+  membership: CommunityMembership;
+}
+
 export interface DailyPoint {
   date: string;
   label: string;

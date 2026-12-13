@@ -67,6 +67,11 @@ class Settings(BaseSettings):
     # Секрет заголовка X-Telegram-Bot-Api-Secret-Token (если пусто — выводится из SECRET_KEY)
     webhook_secret: str = ""
 
+    # Сообщество: лендинг для «Новых» (закрытый канал + открытый канал отзывов)
+    channel_invite_url: str = "https://t.me/+vcVV66j5BKQ5OTUy"
+    reviews_url: str = "https://t.me/webrelay_reviews"
+    support_username: str = "dvvsww"
+
     # База данных
     database_url: str = "sqlite+aiosqlite:///./webrelay.db"
 
@@ -139,6 +144,11 @@ class Settings(BaseSettings):
     @property
     def normalized_bot_username(self) -> str:
         return self.bot_username.strip().lstrip("@")
+
+    @property
+    def support_url(self) -> str:
+        username = self.support_username.strip().lstrip("@")
+        return f"https://t.me/{username}" if username else ""
 
     @property
     def max_upload_bytes(self) -> int:

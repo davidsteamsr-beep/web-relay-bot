@@ -2,7 +2,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { AppShell } from "./components/AppShell";
 import { useAuth } from "./store/AuthContext";
 import { GatePage } from "./pages/GatePage";
-import { PendingPage } from "./pages/PendingPage";
+import { NewUserGate } from "./pages/NewUserGate";
 import { ProfilePage } from "./pages/shared/ProfilePage";
 import { AdminDashboard } from "./pages/admin/AdminDashboard";
 import { AdminUsers } from "./pages/admin/AdminUsers";
@@ -70,7 +70,7 @@ export default function App() {
   }
 
   if (user.role === "NEW") {
-    return <PendingPage />;
+    return <NewUserGate />;
   }
 
   return (

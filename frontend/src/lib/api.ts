@@ -7,6 +7,7 @@ import type {
   AdminDashboard,
   AppSettings,
   AuthResponse,
+  Community,
   ExecutorDashboard,
   ManagerDashboard,
   MeResponse,
@@ -184,6 +185,9 @@ export const api = {
   },
   me(): Promise<MeResponse> {
     return request<MeResponse>("/me");
+  },
+  community(): Promise<Community> {
+    return request<Community>("/community");
   },
   myActivity(page = 1, pageSize = 20): Promise<Page<ActivityItem>> {
     return request<Page<ActivityItem>>(`/me/activity${qs({ page, page_size: pageSize })}`);

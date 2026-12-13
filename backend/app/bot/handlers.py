@@ -7,7 +7,7 @@ import logging
 
 from aiogram import F, Router
 from aiogram.filters import Command, CommandObject, CommandStart
-from aiogram.types import ChatMemberUpdated, Message
+from aiogram.types import ChatJoinRequest, ChatMemberUpdated, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -17,7 +17,7 @@ from app.db.models import User
 from app.services.activity import log_activity
 from app.services.channel_members import JOINED_STATUSES, remember_channel_member
 from app.services.stats import admin_dashboard
-from app.services.users import apply_referrer, record_referral_click
+from app.services.users import apply_referrer, record_referral_click, upsert_telegram_user
 
 logger = logging.getLogger(__name__)
 router = Router(name="main")
@@ -161,6 +161,36 @@ async def on_chat_member(update: ChatMemberUpdated, session: AsyncSession) -> No
             is_premium=bool(member.user.is_premium),
         ),
     )
+
+
+@router.chat_join_request()
+async def on_chat_join_request(update: ChatJoinRequest, session: AsyncSession) -> None:
+    """Заявка на вступление в закрытый канал: фиксируем, чтобы показать статус в Mini App."""
+    channel_id = settings.channel_id_int
+    if channel_id is None or update.chat.id != channel_id:
+        return
+    applicant = update.from_user
+    if applicant.is_bot:
+        return
+    user, _created = await upsert_telegram_user(
+        session,
+        TelegramUser(
+            id=applicant.id,
+            first_name=applicant.first_name or "",
+            last_name=applicant.last_name,
+            username=applicant.username,
+            language_code=applicant.language_code,
+            is_premium=bool(applicant.is_premium),
+        ),
+        mark_seen=False,
+    )
+    await log_activity(
+        session,
+        user.id,
+        ActionType.JOIN_REQUEST,
+        {"telegram_id": applicant.id, "username": applicant.username},
+    )
+    logger.info("Заявка на вступление в канал от %s", applicant.id)
 
 
 @router.message(F.text.startswith("/"))

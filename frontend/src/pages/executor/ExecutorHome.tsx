@@ -16,9 +16,9 @@ import {
   EmptyState,
   ErrorState,
   ListSkeleton,
+  MetricRail,
   PageHeader,
   SectionHeader,
-  StatCard,
 } from "../../components/ui";
 import { api } from "../../lib/api";
 import { formatNumber, plural } from "../../lib/format";
@@ -27,6 +27,8 @@ import { useApi } from "../../lib/useApi";
 export function ExecutorHome() {
   const navigate = useNavigate();
   const { data, loading, error, refresh } = useApi(() => api.executorDashboard(), []);
+
+  const weeklyWorks = data?.weekly.reduce((sum, point) => sum + (point.publications ?? 0), 0) ?? 0;
 
   return (
     <div>
@@ -47,24 +49,32 @@ export function ExecutorHome() {
             transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
             className="liquid-card p-5"
           >
-            <p className="text-[13px] text-chrome-500">Работы в канале</p>
-            <p className="stat-value mt-1 text-[44px] leading-none">
+            <p className="text-[12.5px] font-medium text-chrome-500">Работы в канале</p>
+            <p className="stat-value mt-1.5 text-[40px] leading-none">
               {formatNumber(data.publications)}
             </p>
-            <p className="mt-1.5 text-[13px] text-chrome-500">
+            <p className="mt-2 text-[12.5px] text-chrome-500">
               {plural(data.publications, "работа", "работы", "работ")}
+              <span className="px-1.5 text-chrome-800">·</span>
+              за 7 дней {plural(weeklyWorks, "новая", "новые", "новых")} {weeklyWorks}
             </p>
 
-            <div className="mt-4">
-              <SilverChart
-                data={data.weekly}
-                primaryKey="publications"
-                primaryLabel="Работы"
-                height={104}
-                type="bar"
-              />
-            </div>
-            <p className="mt-1 text-[12px] text-chrome-600">За 7 дней</p>
+            {weeklyWorks > 0 ? (
+              <div className="mt-3">
+                <SilverChart
+                  data={data.weekly}
+                  primaryKey="publications"
+                  primaryLabel="Работы"
+                  height={104}
+                  type="bar"
+                />
+              </div>
+            ) : (
+              <div className="mt-4 flex items-center gap-2 text-[12.5px] text-chrome-600">
+                <span className="h-1 w-1 rounded-full bg-white/40" />
+                за неделю ничего не выходило
+              </div>
+            )}
 
             <Button
               full
@@ -77,22 +87,23 @@ export function ExecutorHome() {
             </Button>
           </motion.div>
 
-          <div className="grid grid-cols-2 gap-2.5">
-            <StatCard
-              label="Приглашено"
-              value={formatNumber(data.invited)}
-              hint="по вашей ссылке"
-              icon={Users}
-              delay={0.05}
-            />
-            <StatCard
-              label="Переходы"
-              value={formatNumber(data.referral_clicks)}
-              hint="по ссылке"
-              icon={MousePointerClick}
-              delay={0.1}
-            />
-          </div>
+          <MetricRail
+            items={[
+              {
+                label: "Приглашено",
+                value: formatNumber(data.invited),
+                hint: "по вашей ссылке",
+                icon: Users,
+                onClick: () => navigate("/referral"),
+              },
+              {
+                label: "Переходы",
+                value: formatNumber(data.referral_clicks),
+                hint: "по ссылке",
+                icon: MousePointerClick,
+              },
+            ]}
+          />
 
           <section>
             <SectionHeader

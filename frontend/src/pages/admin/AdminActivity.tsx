@@ -51,12 +51,7 @@ export function AdminActivity() {
     <div>
       <PageHeader
         title="Журнал"
-        subtitle="Все события системы"
-        right={
-          <span className="rounded-full bg-white/[0.08] px-3 py-1.5 text-[12px] font-medium text-chrome-300">
-            {formatNumber(total)}
-          </span>
-        }
+        subtitle={`Все события системы · ${formatNumber(total)}`}
       />
 
       {userId ? (
@@ -80,7 +75,7 @@ export function AdminActivity() {
 
       <div className="space-y-3">
         <SearchInput value={search} onChange={setSearch} placeholder="Поиск по событиям и деталям" />
-        <div className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 pb-0.5">
+        <div className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 pb-0.5 [mask-image:linear-gradient(90deg,#000_0,#000_calc(100%-28px),transparent)]">
           <FilterChip active={type === "ALL"} onClick={() => setType("ALL")}>
             Все события
           </FilterChip>

@@ -152,6 +152,20 @@
     filter: brightness(0.96);
   }
 
+  /* Недоступная кнопка не притворяется нажатой: тихая поверхность вместо
+     выцветшего металла. */
+  .btn-metal:disabled {
+    background-image: none;
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid var(--line-soft);
+    color: #8e8e93;
+    box-shadow: none;
+  }
+
+  .btn-metal:disabled:hover {
+    filter: none;
+  }
+
   .btn-metal:active {
     transform: scale(0.98);
     filter: brightness(0.9);
@@ -193,7 +207,7 @@
   }
 
   .input-dark::placeholder {
-    color: #6e6e73;
+    color: #8e8e93;
   }
 
   .input-dark:focus {
@@ -206,6 +220,25 @@
     height: 1px;
     width: 100%;
     background: rgba(255, 255, 255, 0.07);
+  }
+
+  /* Пунктир — тот же приём, что связывает объекты и пилюли на экране «Новых». */
+  .hairline-dotted {
+    height: 1px;
+    width: 100%;
+    background-image: linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.26) 0 2px,
+      transparent 2px 7px
+    );
+    background-size: 7px 1px;
+    background-repeat: repeat-x;
+  }
+
+  /* Микрокайкер над крупным заголовком: ритм с лендинга «Новых». */
+  .scene-kicker {
+    @apply text-[10.5px] font-semibold uppercase text-chrome-500;
+    letter-spacing: 0.3em;
   }
 
   .safe-bottom {

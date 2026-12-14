@@ -96,7 +96,16 @@ export function AdminUsers() {
       <PageHeader
         title="Пользователи"
         subtitle={plural(total, "человек", "человека", "человек")}
-        right={
+      />
+
+      <div className="space-y-2.5">
+        <div className="flex items-center gap-2">
+          <SearchInput
+            value={search}
+            onChange={setSearch}
+            placeholder="Имя, @username или ID"
+            className="flex-1"
+          />
           <button
             type="button"
             aria-label="Добавить в «Новые»"
@@ -104,19 +113,11 @@ export function AdminUsers() {
               haptic("light");
               setAddOpen(true);
             }}
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-black transition active:scale-95"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-black transition active:scale-95"
           >
             <Plus className="h-[18px] w-[18px]" strokeWidth={2.6} />
           </button>
-        }
-      />
-
-      <div className="space-y-2.5">
-        <SearchInput
-          value={search}
-          onChange={setSearch}
-          placeholder="Имя, @username или ID"
-        />
+        </div>
         <Segmented
           options={roleOptions}
           value={role}

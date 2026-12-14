@@ -1,13 +1,11 @@
 import { motion } from "framer-motion";
 import { ArrowUpRight, CircleDollarSign, Images, Users, Wallet } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
-import { SilverChart } from "../../components/SilverChart";
 import {
-  Badge,
   ErrorState,
+  MetricRail,
   PageHeader,
   SectionHeader,
-  StatCard,
 } from "../../components/ui";
 import { formatMoney, formatNumber } from "../../lib/format";
 import { api } from "../../lib/api";
@@ -23,25 +21,17 @@ export function AdminDashboard() {
     month: "long",
   });
 
+  const weeklyActions = data?.weekly.reduce((sum, point) => sum + (point.actions ?? 0), 0) ?? 0;
+  const actionPeak = data?.weekly.reduce((peak, point) => Math.max(peak, point.actions ?? 0), 0) ?? 0;
+
   return (
     <div>
-      <PageHeader
-        subtitle={today.charAt(0).toUpperCase() + today.slice(1)}
-        right={
-          <Badge tone="silver" dot>
-            {data?.totals.referral_percent ?? 10}%
-          </Badge>
-        }
-      />
+      <PageHeader subtitle={today.charAt(0).toUpperCase() + today.slice(1)} />
 
       {loading && !data ? (
         <div className="space-y-4">
           <div className="liquid-card h-52 animate-pulse" />
-          <div className="grid grid-cols-2 gap-2.5">
-            {Array.from({ length: 4 }).map((_, index) => (
-              <div key={index} className="liquid-card h-24 animate-pulse" />
-            ))}
-          </div>
+          <div className="liquid-card h-[168px] animate-pulse" />
         </div>
       ) : error && !data ? (
         <ErrorState message={error} onRetry={refresh} />
@@ -53,78 +43,92 @@ export function AdminDashboard() {
             transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
             className="liquid-card relative overflow-hidden p-5"
           >
-            <div className="pointer-events-none absolute -right-16 -top-20 h-44 w-44 rounded-full bg-white/[0.06] blur-3xl" />
+            <div className="pointer-events-none absolute -right-16 -top-24 h-48 w-48 rounded-full bg-white/[0.07] blur-[64px]" />
             <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-[13px] font-medium text-chrome-500">Начислено рефералам</p>
-                <p className="mt-1.5 text-[40px] font-semibold leading-none tracking-[-0.04em] text-white">
+              <div className="min-w-0">
+                <p className="text-[12.5px] font-medium text-chrome-500">Начислено рефералам</p>
+                <p className="stat-value mt-1.5 text-[40px] leading-none">
                   {formatMoney(data.totals.accrued_total)}
                 </p>
-                <p className="mt-2 text-[13px] text-chrome-500">
-                  {formatMoney(data.totals.paid_total)} выплачено · {formatMoney(data.totals.pending_total)} в ожидании
+              </div>
+              <span className="shrink-0 rounded-full border border-white/[0.12] px-2.5 py-1 text-[11px] font-semibold text-chrome-300">
+                {data.totals.referral_percent}% ставка
+              </span>
+            </div>
+            <p className="mt-2 text-[12.5px] text-chrome-500">
+              {formatMoney(data.totals.paid_total)} выплачено
+              <span className="px-1.5 text-chrome-800">·</span>
+              {formatMoney(data.totals.pending_total)} в ожидании
+            </p>
+
+            <div className="mt-4">
+              <div className="flex items-baseline justify-between">
+                <p className="text-[11.5px] font-medium text-chrome-500">Активность за 7 дней</p>
+                <p className="text-[11.5px] font-semibold text-chrome-300">
+                  {weeklyActions > 0 ? weeklyActions : "—"}
                 </p>
               </div>
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/[0.08]">
-                <Wallet className="h-4 w-4 text-chrome-200" strokeWidth={1.9} />
-              </span>
-            </div>
 
-            <div className="mt-3">
-              <SilverChart
-                data={data.weekly}
-                primaryKey="actions"
-                primaryLabel="Действия"
-                secondaryKey="registrations"
-                secondaryLabel="Регистрации"
-                height={126}
-              />
-            </div>
-            <div className="mt-1 flex items-center justify-between text-[11px] text-chrome-500">
-              <span>7 дней</span>
-              <span className="flex items-center gap-3">
-                <span className="flex items-center gap-1.5">
-                  <span className="h-1.5 w-1.5 rounded-full bg-white" /> Действия
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <span className="h-1.5 w-1.5 rounded-full bg-chrome-600" /> Регистрации
-                </span>
-              </span>
+              <div className="mt-2.5 grid grid-cols-7 gap-1.5">
+                {data.weekly.map((point, index) => {
+                  const value = point.actions ?? 0;
+                  const ratio = actionPeak ? value / actionPeak : 0;
+                  const isToday = index === data.weekly.length - 1;
+                  return (
+                    <div key={point.label} className="flex flex-col items-center gap-1.5">
+                      <div
+                        style={{
+                          backgroundColor: value
+                            ? `rgba(255,255,255,${0.16 + Math.pow(ratio, 0.6) * 0.56})`
+                            : "rgba(255,255,255,0.045)",
+                        }}
+                        className="h-7 w-full rounded-[5px]"
+                      />
+                      <span
+                        className={`text-[9.5px] uppercase leading-none tracking-[0.06em] ${
+                          isToday ? "text-chrome-300" : "text-chrome-700"
+                        }`}
+                      >
+                        {point.label}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </motion.div>
 
-          <div className="grid grid-cols-2 gap-2.5">
-            <StatCard
-              label="Пользователи"
-              value={formatNumber(data.totals.users)}
-              hint={`${data.totals.managers} мен. · ${data.totals.executors} исп.`}
-              icon={Users}
-              delay={0.04}
-              onClick={() => navigate("/users")}
-            />
-            <StatCard
-              label="Работы"
-              value={formatNumber(data.totals.publications)}
-              hint="в канале"
-              icon={Images}
-              delay={0.08}
-              onClick={() => navigate("/publications")}
-            />
-            <StatCard
-              label="Сделки"
-              value={formatNumber(data.totals.deals)}
-              hint={`${data.totals.invited} приглашённых`}
-              icon={CircleDollarSign}
-              delay={0.12}
-              onClick={() => navigate("/referrals")}
-            />
-            <StatCard
-              label="Переходы"
-              value={formatNumber(data.totals.referral_clicks)}
-              hint="по ссылкам"
-              icon={ArrowUpRight}
-              delay={0.16}
-            />
-          </div>
+          <MetricRail
+            items={[
+              {
+                label: "Пользователи",
+                value: formatNumber(data.totals.users),
+                hint: `${data.totals.managers} мен. · ${data.totals.executors} исп.`,
+                icon: Users,
+                onClick: () => navigate("/users"),
+              },
+              {
+                label: "Работы",
+                value: formatNumber(data.totals.publications),
+                hint: "в канале",
+                icon: Images,
+                onClick: () => navigate("/publications"),
+              },
+              {
+                label: "Сделки",
+                value: formatNumber(data.totals.deals),
+                hint: `${data.totals.invited} приглашённых`,
+                icon: CircleDollarSign,
+                onClick: () => navigate("/referrals"),
+              },
+              {
+                label: "Переходы",
+                value: formatNumber(data.totals.referral_clicks),
+                hint: "по ссылкам",
+                icon: ArrowUpRight,
+              },
+            ]}
+          />
 
           <section>
             <SectionHeader
@@ -138,30 +142,33 @@ export function AdminDashboard() {
                 </Link>
               }
             />
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="liquid-card overflow-hidden p-0">
               <Link
                 to="/users"
-                className="liquid-card flex items-center gap-3 p-3.5 transition hover:bg-[#232326] active:scale-[0.99]"
+                className="flex items-center gap-3 px-4 py-3.5 transition active:bg-white/[0.04]"
               >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/[0.07]">
-                  <Users className="h-[18px] w-[18px] text-chrome-100" strokeWidth={1.9} />
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/[0.07]">
+                  <Users className="h-[17px] w-[17px] text-chrome-100" strokeWidth={1.9} />
                 </span>
-                <span className="min-w-0">
+                <span className="min-w-0 flex-1">
                   <span className="block truncate text-[15px] font-semibold text-white">Пользователи</span>
                   <span className="block truncate text-[12px] text-chrome-500">Роли и доступ</span>
                 </span>
+                <ArrowUpRight className="h-4 w-4 shrink-0 text-chrome-600" />
               </Link>
+              <div className="hairline ml-16" />
               <Link
                 to="/referrals"
-                className="liquid-card flex items-center gap-3 p-3.5 transition hover:bg-[#232326] active:scale-[0.99]"
+                className="flex items-center gap-3 px-4 py-3.5 transition active:bg-white/[0.04]"
               >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/[0.07]">
-                  <CircleDollarSign className="h-[18px] w-[18px] text-chrome-100" strokeWidth={1.9} />
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/[0.07]">
+                  <Wallet className="h-[17px] w-[17px] text-chrome-100" strokeWidth={1.9} />
                 </span>
-                <span className="min-w-0">
+                <span className="min-w-0 flex-1">
                   <span className="block truncate text-[15px] font-semibold text-white">Начисления</span>
                   <span className="block truncate text-[12px] text-chrome-500">Сделки и выплаты</span>
                 </span>
+                <ArrowUpRight className="h-4 w-4 shrink-0 text-chrome-600" />
               </Link>
             </div>
           </section>

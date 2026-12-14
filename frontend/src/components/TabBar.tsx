@@ -33,13 +33,20 @@ export function TabBar({ role }: { role: Role }) {
               onClick={() => haptic(item.primary ? "medium" : "light")}
               className="flex flex-1 flex-col items-center gap-1 pb-0.5"
             >
-              <Icon
+              <span
                 className={cn(
-                  "h-[24px] w-[24px] transition-colors duration-150",
-                  active ? "text-white" : "text-chrome-500",
+                  "flex h-[30px] w-[46px] items-center justify-center rounded-full transition-colors duration-200",
+                  active ? "bg-white/[0.09]" : "bg-transparent",
                 )}
-                strokeWidth={active ? 2.1 : 1.8}
-              />
+              >
+                <Icon
+                  className={cn(
+                    "h-[22px] w-[22px] transition-colors duration-150",
+                    active ? "text-white" : "text-chrome-500",
+                  )}
+                  strokeWidth={active ? 2.1 : 1.8}
+                />
+              </span>
               <span
                 className={cn(
                   "text-[10px] font-medium leading-none transition-colors duration-150",

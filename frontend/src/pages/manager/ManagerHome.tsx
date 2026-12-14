@@ -14,9 +14,9 @@ import {
   CopyField,
   EmptyState,
   ErrorState,
+  MetricRail,
   PageHeader,
   SectionHeader,
-  StatCard,
 } from "../../components/ui";
 import { api } from "../../lib/api";
 import { displayName, formatMoney, formatNumber } from "../../lib/format";
@@ -49,56 +49,62 @@ export function ManagerHome() {
             transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
             className="liquid-card p-5"
           >
-            <p className="text-[13px] text-chrome-500">Заработано</p>
-            <p className="stat-value mt-1 text-[38px] leading-none">{formatMoney(data.earned)}</p>
-            <p className="mt-1.5 text-[13px] text-chrome-500">
+            <p className="text-[12.5px] font-medium text-chrome-500">Заработано</p>
+            <p className="stat-value mt-1.5 text-[40px] leading-none">{formatMoney(data.earned)}</p>
+            <p className="mt-2 text-[12.5px] text-chrome-500">
               {formatMoney(data.pending)} в ожидании
+              <span className="px-1.5 text-chrome-800">·</span>
+              за 7 дней
             </p>
 
-            <div className="mt-4">
-              <SilverChart
-                data={data.weekly}
-                primaryKey="earnings"
-                primaryLabel="Комиссии"
-                height={112}
-                money
-              />
-            </div>
-            <p className="mt-1 text-[12px] text-chrome-600">Выплаты за 7 дней</p>
+            {data.weekly.some((point) => point.earnings) ? (
+              <div className="mt-3">
+                <SilverChart
+                  data={data.weekly}
+                  primaryKey="earnings"
+                  primaryLabel="Комиссии"
+                  height={112}
+                  money
+                />
+              </div>
+            ) : (
+              <div className="mt-4 flex items-center gap-2 text-[12.5px] text-chrome-600">
+                <span className="h-1 w-1 rounded-full bg-white/40" />
+                комиссий за неделю не было
+              </div>
+            )}
           </motion.div>
 
-          <div className="grid grid-cols-2 gap-2.5">
-            <StatCard
-              label="Приглашено"
-              value={formatNumber(data.invited_total)}
-              hint={`активных: ${formatNumber(data.invited_active)}`}
-              icon={Users}
-              delay={0.05}
-              onClick={() => navigate("/referral")}
-            />
-            <StatCard
-              label="Переходы"
-              value={formatNumber(data.referral_clicks)}
-              hint="по ссылке"
-              icon={MousePointerClick}
-              delay={0.1}
-            />
-            <StatCard
-              label="Сделки"
-              value={formatNumber(data.deals)}
-              hint="по приглашённым"
-              icon={CircleDollarSign}
-              delay={0.15}
-              onClick={() => navigate("/earnings")}
-            />
-            <StatCard
-              label="Свои сделки"
-              value={formatNumber(data.own_deals)}
-              hint="как участник"
-              icon={CircleDollarSign}
-              delay={0.2}
-            />
-          </div>
+          <MetricRail
+            items={[
+              {
+                label: "Приглашено",
+                value: formatNumber(data.invited_total),
+                hint: `активных: ${formatNumber(data.invited_active)}`,
+                icon: Users,
+                onClick: () => navigate("/referral"),
+              },
+              {
+                label: "Переходы",
+                value: formatNumber(data.referral_clicks),
+                hint: "по ссылке",
+                icon: MousePointerClick,
+              },
+              {
+                label: "Сделки",
+                value: formatNumber(data.deals),
+                hint: "по приглашённым",
+                icon: CircleDollarSign,
+                onClick: () => navigate("/earnings"),
+              },
+              {
+                label: "Свои сделки",
+                value: formatNumber(data.own_deals),
+                hint: "как участник",
+                icon: CircleDollarSign,
+              },
+            ]}
+          />
 
           <section>
             <SectionHeader

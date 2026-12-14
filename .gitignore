@@ -37,3 +37,7 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Скриншоты impeccable (локальные артефакты проверки)
+.impeccable/
+frontend/.impeccable/

@@ -27,12 +27,7 @@ export function AdminPublications() {
     <div>
       <PageHeader
         title="Работы"
-        subtitle="Всё, что отправили исполнители"
-        right={
-          <span className="rounded-full bg-white/[0.08] px-3 py-1.5 text-[12px] font-medium text-chrome-300">
-            {formatNumber(total)}
-          </span>
-        }
+        subtitle={`Всё, что отправили исполнители · ${formatNumber(total)}`}
       />
 
       <SearchInput

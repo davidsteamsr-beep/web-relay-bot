@@ -24,21 +24,26 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Background />
       <div className="mx-auto w-full max-w-[430px] px-4 pb-[calc(104px+env(safe-area-inset-bottom))] pt-[calc(env(safe-area-inset-top)+10px)]">
         <header
-          className={`mb-4 flex items-start gap-3 ${isHome ? "justify-between" : "justify-end"}`}
+          className={`flex items-start gap-3 ${isHome ? "justify-between" : "justify-end"}`}
         >
           {isHome ? (
-            <h1 className="min-w-0 flex-1 text-[34px] font-bold leading-[1.06] tracking-[-0.03em] text-white">
-              {greeting()}, {user.first_name || displayName(user)}
-            </h1>
+            <div className="min-w-0 flex-1">
+              <p className="scene-kicker">{greeting()}</p>
+              <h1 className="mt-1.5 text-[26px] font-semibold leading-[1.1] tracking-[-0.04em] text-white">
+                {user.first_name || displayName(user)}
+              </h1>
+            </div>
           ) : null}
           <Link
             to="/profile"
             aria-label="Профиль"
-            className="shrink-0 rounded-full transition active:scale-95"
+            className="shrink-0 rounded-full ring-1 ring-white/10 transition active:scale-95"
           >
             <Avatar user={user} size="sm" />
           </Link>
         </header>
+
+        {isHome ? <div className="hairline-dotted mb-4 mt-3.5" /> : null}
 
         <AnimatePresence mode="wait" initial={false}>
           <motion.main

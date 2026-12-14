@@ -78,7 +78,8 @@ export function Button({
       className={cn(
         buttonVariants[variant],
         buttonSizes[size],
-        "font-medium tracking-[-0.01em] disabled:cursor-not-allowed disabled:opacity-45",
+        "font-medium tracking-[-0.01em] disabled:cursor-not-allowed",
+        (disabled || loading) && variant !== "metal" && "opacity-45",
         full && "w-full",
         className,
       )}
@@ -170,10 +171,10 @@ export function PageHeader({
         <div className="min-w-0 flex-1">
           {eyebrow ? <p className="label-caps mb-1">{eyebrow}</p> : null}
           {title ? (
-            <h1 className="text-[34px] font-bold leading-[1.06] tracking-[-0.03em] text-white">{title}</h1>
+            <h1 className="text-[28px] font-semibold leading-[1.1] tracking-[-0.04em] text-white">{title}</h1>
           ) : null}
           {subtitle ? (
-            <p className={cn("text-[15px] leading-snug text-chrome-500", title && "mt-1.5")}>{subtitle}</p>
+            <p className={cn("text-[13.5px] leading-snug text-chrome-500", title && "mt-1.5")}>{subtitle}</p>
           ) : null}
         </div>
         {right ? <div className="mt-1 shrink-0">{right}</div> : null}
@@ -374,6 +375,67 @@ export function MetricRow({
   );
 }
 
+/**
+ * Плотная «рейка» из 2×N метрик в одной поверхности: заменяет сетку
+ * одинаковых карточек, где каждая цифра соревнуется за внимание.
+ */
+export function MetricRail({
+  items,
+  className,
+}: {
+  items: Array<{
+    label: string;
+    value: ReactNode;
+    hint?: ReactNode;
+    icon?: LucideIcon;
+    onClick?: () => void;
+  }>;
+  className?: string;
+}) {
+  return (
+    <div className={cn("liquid-card grid grid-cols-2 overflow-hidden p-0", className)}>
+      {items.map((item, index) => {
+        const Icon = item.icon;
+        const body = (
+          <>
+            <div className="flex items-center gap-1.5">
+              <span className="truncate text-[12px] font-medium text-chrome-500">{item.label}</span>
+              {Icon ? <Icon className="h-3.5 w-3.5 shrink-0 text-chrome-700" strokeWidth={1.9} /> : null}
+            </div>
+            <p className="stat-value mt-1.5 text-[22px] leading-none">{item.value}</p>
+            {item.hint ? (
+              <p className="mt-1 truncate text-[11.5px] leading-snug text-chrome-600">{item.hint}</p>
+            ) : null}
+          </>
+        );
+        const shared = cn(
+          "px-4 py-3.5 text-left",
+          index > 1 && "border-t border-white/[0.06]",
+          index % 2 === 1 && "border-l border-white/[0.06]",
+        );
+
+        return item.onClick ? (
+          <button
+            key={item.label}
+            type="button"
+            onClick={() => {
+              haptic("light");
+              item.onClick?.();
+            }}
+            className={cn(shared, "transition active:bg-white/[0.04]")}
+          >
+            {body}
+          </button>
+        ) : (
+          <div key={item.label} className={shared}>
+            {body}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 /* ─────────────────────────── Forms ─────────────────────────── */
 
 export function Field({
@@ -516,7 +578,7 @@ export function Segmented<T extends string>({
   return (
     <div
       className={cn(
-        "no-scrollbar flex gap-1.5 overflow-x-auto",
+        "no-scrollbar flex gap-1.5 overflow-x-auto [mask-image:linear-gradient(90deg,#000_0,#000_calc(100%-28px),transparent)]",
         className,
       )}
     >
@@ -689,11 +751,14 @@ export function EmptyState({
         className,
       )}
     >
-      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-[#1c1c1e]">
-        <Icon className="h-6 w-6 text-chrome-500" strokeWidth={1.7} />
+      <div className="relative mb-5 flex h-14 w-14 items-center justify-center rounded-full border border-white/[0.09] bg-white/[0.03]">
+        <span className="absolute -inset-[7px] rounded-full border border-dashed border-white/[0.09]" />
+        <Icon className="h-[22px] w-[22px] text-chrome-300" strokeWidth={1.6} />
       </div>
-      <p className="text-[16px] font-semibold text-chrome-100">{title}</p>
-      {description ? <p className="mt-1.5 max-w-[270px] text-[13px] leading-snug text-chrome-500">{description}</p> : null}
+      <p className="text-[15.5px] font-semibold tracking-[-0.01em] text-chrome-100">{title}</p>
+      {description ? (
+        <p className="mt-2 max-w-[280px] text-[12.5px] leading-relaxed text-chrome-500">{description}</p>
+      ) : null}
       {action ? <div className="mt-5">{action}</div> : null}
     </div>
   );

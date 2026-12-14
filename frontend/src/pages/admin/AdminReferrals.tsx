@@ -8,6 +8,7 @@ import {
   Field,
   ListSkeleton,
   LoadMore,
+  MetricRail,
   PageHeader,
   SearchInput,
   SectionHeader,
@@ -95,38 +96,36 @@ export function AdminReferrals() {
       />
 
       {summary.loading && !summary.data ? (
-        <div className="grid grid-cols-2 gap-2.5">
-          {Array.from({ length: 4 }).map((_, index) => (
-            <div key={index} className="liquid-card h-24 animate-pulse" />
-          ))}
-        </div>
+        <div className="liquid-card h-[168px] animate-pulse" />
       ) : summary.data ? (
-        <div className="grid grid-cols-2 gap-2.5">
-          <SummaryTile
-            label="Начислено"
-            value={formatMoney(summary.data.total_accrued)}
-            hint={plural(summary.data.deals, "сделка", "сделки", "сделок")}
-            icon={CircleDollarSign}
-          />
-          <SummaryTile
-            label="Выплачено"
-            value={formatMoney(summary.data.paid_total)}
-            hint="закрытые выплаты"
-            icon={Wallet}
-          />
-          <SummaryTile
-            label="В ожидании"
-            value={formatMoney(summary.data.pending_total)}
-            hint="к выплате"
-            icon={ReceiptText}
-          />
-          <SummaryTile
-            label="Ставка"
-            value={formatPercent(summary.data.percent)}
-            hint="с каждой сделки"
-            icon={Users}
-          />
-        </div>
+        <MetricRail
+          items={[
+            {
+              label: "Начислено",
+              value: formatMoney(summary.data.total_accrued),
+              hint: plural(summary.data.deals, "сделка", "сделки", "сделок"),
+              icon: CircleDollarSign,
+            },
+            {
+              label: "Выплачено",
+              value: formatMoney(summary.data.paid_total),
+              hint: "закрытые выплаты",
+              icon: Wallet,
+            },
+            {
+              label: "В ожидании",
+              value: formatMoney(summary.data.pending_total),
+              hint: "к выплате",
+              icon: ReceiptText,
+            },
+            {
+              label: "Ставка",
+              value: formatPercent(summary.data.percent),
+              hint: "с каждой сделки",
+              icon: Users,
+            },
+          ]}
+        />
       ) : null}
 
       <div className="mt-5 space-y-3">
@@ -182,29 +181,6 @@ export function AdminReferrals() {
           summary.refresh();
         }}
       />
-    </div>
-  );
-}
-
-function SummaryTile({
-  label,
-  value,
-  hint,
-  icon: Icon,
-}: {
-  label: string;
-  value: string;
-  hint: string;
-  icon: typeof CircleDollarSign;
-}) {
-  return (
-    <div className="liquid-card rounded-[18px] p-4">
-      <div className="flex items-start justify-between">
-        <p className="text-[13px] text-chrome-500">{label}</p>
-        <Icon className="h-4 w-4 text-chrome-600" strokeWidth={1.9} />
-      </div>
-      <p className="stat-value mt-2 text-[22px] leading-none">{value}</p>
-      <p className="mt-1.5 text-[12px] text-chrome-500">{hint}</p>
     </div>
   );
 }

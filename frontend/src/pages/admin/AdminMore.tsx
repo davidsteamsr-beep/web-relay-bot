@@ -8,8 +8,8 @@ import {
   Users,
 } from "lucide-react";
 import { Link } from "react-router-dom";
-import { Badge, PageHeader } from "../../components/ui";
-import { formatNumber, formatPercent } from "../../lib/format";
+import { PageHeader } from "../../components/ui";
+import { formatNumber, formatPercent, plural } from "../../lib/format";
 import { api } from "../../lib/api";
 import { useApi } from "../../lib/useApi";
 import { useAuth } from "../../store/AuthContext";
@@ -20,33 +20,47 @@ export function AdminMore() {
 
   const links = [
     { to: "/profile", label: "Мой профиль", hint: roleTitle, icon: UserRound },
-    { to: "/users", label: "Пользователи", icon: Users },
-    { to: "/publications", label: "Работы", icon: Images },
-    { to: "/referrals", label: "Рефералы", icon: CircleDollarSign },
-    { to: "/activity", label: "Журнал", icon: Activity },
-    { to: "/settings", label: "Настройки", icon: Settings2 },
+    { to: "/users", label: "Пользователи", hint: "Роли и доступ", icon: Users },
+    { to: "/publications", label: "Работы", hint: "Лента канала", icon: Images },
+    { to: "/referrals", label: "Рефералы", hint: "Сделки и выплаты", icon: CircleDollarSign },
+    { to: "/activity", label: "Журнал", hint: "События системы", icon: Activity },
+    { to: "/settings", label: "Настройки", hint: "Ставка и окружение", icon: Settings2 },
   ];
+
+  const users = data?.totals.users ?? 0;
+  const channelOn = Boolean(data?.totals.channel_configured);
 
   return (
     <div>
       <PageHeader title="Ещё" subtitle="Управление системой" />
 
-      <div className="mb-5 flex items-center justify-between rounded-[18px] bg-[#1c1c1e] px-4 py-3.5">
-        <div>
-          <p className="text-[13px] text-chrome-500">Пользователей</p>
-          <p className="stat-value mt-0.5 text-[26px] leading-none">
-            {formatNumber(data?.totals.users ?? 0)}
-          </p>
-        </div>
-        <div className="flex flex-col items-end gap-1.5">
-          <Badge tone="silver">Ставка {formatPercent(data?.totals.referral_percent ?? 10)}</Badge>
-          <Badge tone={data?.totals.channel_configured ? "success" : "warn"} dot>
-            {data?.totals.channel_configured ? "Канал подключён" : "Канал не настроен"}
-          </Badge>
+      <div className="liquid-card relative overflow-hidden p-4">
+        <div className="pointer-events-none absolute -right-12 -top-16 h-36 w-36 rounded-full bg-white/[0.06] blur-[56px]" />
+        <p className="scene-kicker">В системе</p>
+        <p className="mt-2 flex items-baseline gap-1.5">
+          <span className="stat-value text-[30px] leading-none">{formatNumber(users)}</span>
+          <span className="text-[12.5px] text-chrome-500">
+            {plural(users, "человек", "человека", "человек")}
+          </span>
+        </p>
+
+        <div className="hairline-dotted my-3.5" />
+
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[12px] text-chrome-400">
+          <span className="flex items-center gap-1.5">
+            <span className="h-1.5 w-1.5 rounded-full bg-white/60" />
+            ставка {formatPercent(data?.totals.referral_percent ?? 10)}
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${channelOn ? "bg-success" : "bg-warn"}`}
+            />
+            {channelOn ? "канал подключён" : "канал не настроен"}
+          </span>
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-[18px] bg-[#1c1c1e]">
+      <div className="liquid-card mt-4 overflow-hidden p-0">
         {links.map((link) => {
           const Icon = link.icon;
           return (
@@ -55,20 +69,22 @@ export function AdminMore() {
               to={link.to}
               className="flex items-center gap-3 border-b border-white/[0.06] px-4 py-3 transition last:border-b-0 active:bg-white/[0.04]"
             >
-              <Icon className="h-[18px] w-[18px] shrink-0 text-chrome-500" strokeWidth={1.8} />
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/[0.06]">
+                <Icon className="h-[16px] w-[16px] text-chrome-200" strokeWidth={1.9} />
+              </span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[15px] text-white">{link.label}</p>
+                <p className="truncate text-[14.5px] font-medium text-white">{link.label}</p>
                 {link.hint ? (
-                  <p className="truncate text-[12px] text-chrome-500">{link.hint}</p>
+                  <p className="truncate text-[11.5px] text-chrome-600">{link.hint}</p>
                 ) : null}
               </div>
-              <ChevronRight className="h-4 w-4 shrink-0 text-chrome-600" />
+              <ChevronRight className="h-4 w-4 shrink-0 text-chrome-700" />
             </Link>
           );
         })}
       </div>
 
-      <p className="mt-6 text-center text-[11px] uppercase tracking-[0.18em] text-chrome-700">
+      <p className="mt-6 text-center text-[10.5px] uppercase tracking-[0.22em] text-chrome-700">
         Web Relay · {user ? roleTitle : "—"}
       </p>
     </div>

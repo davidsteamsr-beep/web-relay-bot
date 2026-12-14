@@ -48,16 +48,6 @@ export function ProfilePage() {
             </Badge>
           ) : null}
         </div>
-
-        {isAdmin ? (
-          <div className="mt-5 flex justify-center">
-            <ProfileAction
-              icon={Settings2}
-              label="Настройки"
-              onClick={() => navigate("/settings")}
-            />
-          </div>
-        ) : null}
       </motion.div>
 
       <div className="mt-5 overflow-hidden rounded-[18px] bg-[#1c1c1e]">
@@ -82,13 +72,23 @@ export function ProfilePage() {
         {isAdmin ? (
           <Link
             to="/activity"
-            className="flex w-full items-center gap-3 px-4 py-3 text-left transition active:bg-white/[0.04]"
+            className="flex w-full items-center gap-3 border-b border-white/[0.06] px-4 py-3 text-left transition active:bg-white/[0.04]"
           >
             <Activity className="h-[18px] w-[18px] shrink-0 text-chrome-500" strokeWidth={1.8} />
             <span className="flex-1 text-[15px] text-white">Журнал действий</span>
             <span className="text-[15px] text-chrome-400">
               {user.last_seen_at ? formatDate(user.last_seen_at, false) : "—"}
             </span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-chrome-600" />
+          </Link>
+        ) : null}
+        {isAdmin ? (
+          <Link
+            to="/settings"
+            className="flex w-full items-center gap-3 px-4 py-3 text-left transition active:bg-white/[0.04]"
+          >
+            <Settings2 className="h-[18px] w-[18px] shrink-0 text-chrome-500" strokeWidth={1.8} />
+            <span className="flex-1 text-[15px] text-white">Настройки</span>
             <ChevronRight className="h-4 w-4 shrink-0 text-chrome-600" />
           </Link>
         ) : null}
@@ -125,29 +125,6 @@ function MyActions() {
         <ActivityFeed items={items} showUser={false} />
       )}
     </section>
-  );
-}
-
-function ProfileAction({
-  icon: Icon,
-  label,
-  onClick,
-}: {
-  icon: typeof Settings2;
-  label: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex flex-col items-center gap-1.5 rounded-2xl py-1 transition active:scale-95"
-    >
-      <span className="flex h-[54px] w-[54px] items-center justify-center rounded-full bg-[#1c1c1e]">
-        <Icon className="h-[21px] w-[21px] text-white" strokeWidth={1.8} />
-      </span>
-      <span className="text-[12px] font-medium text-chrome-400">{label}</span>
-    </button>
   );
 }
 

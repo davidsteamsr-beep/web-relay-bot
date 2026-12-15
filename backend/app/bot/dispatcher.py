@@ -15,7 +15,13 @@ from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
-ALLOWED_UPDATES = ["message", "callback_query", "chat_member", "chat_join_request"]
+ALLOWED_UPDATES = [
+    "message",
+    "callback_query",
+    "chat_member",
+    "chat_join_request",
+    "message_reaction",
+]
 
 _dispatcher: Dispatcher | None = None
 
@@ -28,6 +34,8 @@ def create_dispatcher() -> Dispatcher:
     dispatcher.chat_member.middleware(DbSessionMiddleware())
     # Заявки на вступление в закрытый канал.
     dispatcher.chat_join_request.middleware(DbSessionMiddleware())
+    # Реакции администраторов на лиды в топике «Отчёты».
+    dispatcher.message_reaction.middleware(DbSessionMiddleware())
     dispatcher.include_router(handlers_router)
     return dispatcher
 

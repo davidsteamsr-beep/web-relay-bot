@@ -9,6 +9,8 @@ import type {
   AuthResponse,
   Community,
   ExecutorDashboard,
+  LeadList,
+  LeadStatus,
   ManagerDashboard,
   MeResponse,
   Page,
@@ -202,6 +204,15 @@ export const api = {
   },
   managerDashboard(): Promise<ManagerDashboard> {
     return request<ManagerDashboard>("/stats/manager");
+  },
+
+  // ── Лиды ───────────────────────────────────────────────────
+  leads(params: {
+    status?: LeadStatus;
+    page?: number;
+    page_size?: number;
+  }): Promise<LeadList> {
+    return request<LeadList>(`/leads${qs({ ...params })}`);
   },
 
   // ── Пользователи (ADMIN) ───────────────────────────────────

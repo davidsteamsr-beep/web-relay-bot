@@ -48,6 +48,7 @@ interface TelegramWebApp {
   disableVerticalSwipes?: () => void;
   enableClosingConfirmation?: () => void;
   openTelegramLink?: (url: string) => void;
+  openLink?: (url: string) => void;
   showAlert?: (message: string) => void;
   MainButton?: {
     hide: () => void;

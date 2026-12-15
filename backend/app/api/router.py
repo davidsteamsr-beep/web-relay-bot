@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter
 from sqlalchemy import text
 
-from app.api.routes import activity, auth, community, me, publications, referrals, settings, stats, users
+from app.api.routes import activity, auth, community, leads, me, publications, referrals, settings, stats, users
 from app.core.config import settings as app_settings
 from app.core.deps import DbSession
 from app.schemas.common import HealthOut
@@ -17,6 +17,7 @@ api_router.include_router(community.router)
 api_router.include_router(stats.router)
 api_router.include_router(users.router)
 api_router.include_router(publications.router)
+api_router.include_router(leads.router)
 api_router.include_router(referrals.router)
 api_router.include_router(activity.router)
 api_router.include_router(settings.router)

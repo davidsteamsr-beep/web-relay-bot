@@ -4,6 +4,7 @@ import {
   CircleDollarSign,
   Images,
   Settings2,
+  Target,
   UserRound,
   Users,
 } from "lucide-react";
@@ -22,6 +23,7 @@ export function AdminMore() {
     { to: "/profile", label: "Мой профиль", hint: roleTitle, icon: UserRound },
     { to: "/users", label: "Пользователи", hint: "Роли и доступ", icon: Users },
     { to: "/publications", label: "Работы", hint: "Лента канала", icon: Images },
+    { to: "/leads", label: "Лиды", hint: "Бизнесы из «Отчётов»", icon: Target },
     { to: "/referrals", label: "Рефералы", hint: "Сделки и выплаты", icon: CircleDollarSign },
     { to: "/activity", label: "Журнал", hint: "События системы", icon: Activity },
     { to: "/settings", label: "Настройки", hint: "Ставка и окружение", icon: Settings2 },

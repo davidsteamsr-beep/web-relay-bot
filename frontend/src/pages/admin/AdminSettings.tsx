@@ -1,4 +1,14 @@
-import { Bot, Globe, Hash, Info, Percent, Save, ShieldCheck, Users } from "lucide-react";
+import {
+  Bot,
+  Globe,
+  Hash,
+  Info,
+  MessageSquare,
+  Percent,
+  Save,
+  ShieldCheck,
+  Users,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   Badge,
@@ -155,6 +165,18 @@ export function AdminSettings() {
             value={data.channel_id || "не задан"}
             warning={!data.channel_configured}
           />
+          <SettingRow
+            icon={MessageSquare}
+            label="Топик «Отчёты»"
+            value={
+              data.reports_configured
+                ? `тема #${data.reports_topic_id}${
+                    data.reports_chat_id ? ` · ${data.reports_chat_id}` : ""
+                  }`
+                : "не настроен"
+            }
+            warning={!data.reports_configured}
+          />
           <SettingRow icon={Globe} label="Mini App URL" value={data.webapp_url || "не задан"} />
           <SettingRow
             icon={Users}
@@ -167,7 +189,8 @@ export function AdminSettings() {
       <div className="mt-5 flex items-start gap-2.5 rounded-2xl bg-white/[0.04] p-3.5">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-chrome-500" />
         <p className="text-[12px] leading-snug text-chrome-500">
-          Бот, канал и ADMIN_IDS задаются на сервере. Ставка применяется к новым начислениям.
+          Бот, канал, топик «Отчёты» и ADMIN_IDS задаются на сервере. Ставка применяется к новым
+          начислениям.
         </p>
       </div>
 

@@ -24,6 +24,11 @@ class SettingsOut(BaseModel):
     bot_username: str
     channel_id: str
     channel_configured: bool
+    reports_chat_id: str = ""
+    reports_topic_id: str = ""
+    reports_configured: bool = False
+    lead_success_reactions: str = ""
+    lead_closed_reactions: str = ""
     webapp_url: str
     admins_count: int
 

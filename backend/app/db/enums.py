@@ -40,6 +40,22 @@ class MediaType(str, Enum):
     LINK = "LINK"
 
 
+class LeadStatus(str, Enum):
+    """Статус лида из топика «Отчёты»."""
+
+    ACTIVE = "ACTIVE"
+    SUCCESS = "SUCCESS"
+    CLOSED = "CLOSED"
+
+    @property
+    def title(self) -> str:
+        return {
+            LeadStatus.ACTIVE: "Активный",
+            LeadStatus.SUCCESS: "Успешный",
+            LeadStatus.CLOSED: "Закрытый",
+        }[self]
+
+
 class ActionType:
     """Типы событий журнала. Хранятся строкой для расширяемости."""
 
@@ -60,6 +76,8 @@ class ActionType:
     REFERRAL_PAID = "REFERRAL_PAID"
     SETTINGS_UPDATED = "SETTINGS_UPDATED"
     ADMIN_GRANTED = "ADMIN_GRANTED"
+    LEAD_CREATED = "LEAD_CREATED"
+    LEAD_STATUS_CHANGED = "LEAD_STATUS_CHANGED"
 
 
 ACTION_TITLES: dict[str, str] = {
@@ -80,4 +98,6 @@ ACTION_TITLES: dict[str, str] = {
     ActionType.REFERRAL_PAID: "Выплата реферальных",
     ActionType.SETTINGS_UPDATED: "Изменение настроек",
     ActionType.ADMIN_GRANTED: "Выдача прав администратора",
+    ActionType.LEAD_CREATED: "Лид из топика «Отчёты»",
+    ActionType.LEAD_STATUS_CHANGED: "Смена статуса лида",
 }

@@ -72,6 +72,16 @@ class Settings(BaseSettings):
     reviews_url: str = "https://t.me/webrelay_reviews"
     support_username: str = "dvvsww"
 
+    # Лиды из топика «Отчёты» в супергруппе.
+    # REPORTS_CHAT_ID — ID группы (пусто — берётся CHANNEL_ID).
+    # REPORTS_TOPIC_ID — ID топика «Отчёты» (обязателен: сообщения вне топика лидами не считаются).
+    reports_chat_id: str = ""
+    reports_topic_id: str = ""
+    # Реакции администраторов, переводящие лид в «успешный» / «закрытый».
+    # Снятие реакции возвращает лид в «активный».
+    lead_success_reactions: str = "👍,🔥,🏆,🤝,✅,❤️"
+    lead_closed_reactions: str = "👎,❌,💔,🚫"
+
     # База данных
     database_url: str = "sqlite+aiosqlite:///./webrelay.db"
 
@@ -132,14 +142,48 @@ class Settings(BaseSettings):
 
     @property
     def channel_id_int(self) -> int | None:
-        raw = (self.channel_id or "").strip()
-        if not raw:
+        return self._int_id(self.channel_id, "CHANNEL_ID")
+
+    @staticmethod
+    def _int_id(raw: str, name: str) -> int | None:
+        value = (raw or "").strip()
+        if not value:
             return None
         try:
-            return int(raw)
+            return int(value)
         except ValueError:
-            logger.error("CHANNEL_ID должен быть числом, получено: %r", raw)
+            logger.error("%s должен быть числом, получено: %r", name, value)
             return None
+
+    @property
+    def reports_chat_id_int(self) -> int | None:
+        """Группа с топиком «Отчёты»; если REPORTS_CHAT_ID не задан — CHANNEL_ID."""
+        return self._int_id(self.reports_chat_id, "REPORTS_CHAT_ID") or self.channel_id_int
+
+    @property
+    def reports_topic_id_int(self) -> int | None:
+        return self._int_id(self.reports_topic_id, "REPORTS_TOPIC_ID")
+
+    @property
+    def reports_configured(self) -> bool:
+        return self.reports_chat_id_int is not None and self.reports_topic_id_int is not None
+
+    @staticmethod
+    def _split_reactions(raw: str) -> list[str]:
+        result: list[str] = []
+        for chunk in (raw or "").replace(";", ",").split(","):
+            value = chunk.strip()
+            if value:
+                result.append(value)
+        return result
+
+    @property
+    def lead_success_reaction_list(self) -> list[str]:
+        return self._split_reactions(self.lead_success_reactions)
+
+    @property
+    def lead_closed_reaction_list(self) -> list[str]:
+        return self._split_reactions(self.lead_closed_reactions)
 
     @property
     def normalized_bot_username(self) -> str:

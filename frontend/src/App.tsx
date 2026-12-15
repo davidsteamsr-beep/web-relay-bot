@@ -17,6 +17,7 @@ import { ExecutorPublications } from "./pages/executor/ExecutorPublications";
 import { SubmitWork } from "./pages/executor/SubmitWork";
 import { ExecutorReferral } from "./pages/executor/ExecutorReferral";
 import { ManagerHome } from "./pages/manager/ManagerHome";
+import { ManagerLeads } from "./pages/manager/ManagerLeads";
 import { ManagerReferral } from "./pages/manager/ManagerReferral";
 import { ManagerEarnings } from "./pages/manager/ManagerEarnings";
 
@@ -28,6 +29,7 @@ function AdminRoutes() {
       <Route path="/users/:id" element={<AdminUserDetail />} />
       <Route path="/publications" element={<AdminPublications />} />
       <Route path="/referrals" element={<AdminReferrals />} />
+      <Route path="/leads" element={<ManagerLeads />} />
       <Route path="/more" element={<AdminMore />} />
       <Route path="/activity" element={<AdminActivity />} />
       <Route path="/settings" element={<AdminSettings />} />
@@ -54,6 +56,7 @@ function ManagerRoutes() {
   return (
     <Routes>
       <Route path="/" element={<ManagerHome />} />
+      <Route path="/leads" element={<ManagerLeads />} />
       <Route path="/referral" element={<ManagerReferral />} />
       <Route path="/earnings" element={<ManagerEarnings />} />
       <Route path="/profile" element={<ProfilePage />} />

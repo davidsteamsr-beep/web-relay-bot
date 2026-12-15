@@ -51,6 +51,16 @@ export function openTelegramLink(url: string): void {
   window.open(url, "_blank", "noopener,noreferrer");
 }
 
+export function openExternalLink(url: string): void {
+  if (!url) return;
+  const tg = getTelegram();
+  if (tg?.openLink) {
+    tg.openLink(url);
+    return;
+  }
+  window.open(url, "_blank", "noopener,noreferrer");
+}
+
 export function isTelegramEnvironment(): boolean {
   return Boolean(getTelegram()?.initData);
 }

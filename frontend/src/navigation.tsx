@@ -5,6 +5,7 @@ import {
   Link2,
   MoreHorizontal,
   Send,
+  Target,
   UserRound,
   Users,
   Wallet,
@@ -44,6 +45,7 @@ const executorNav: NavItem[] = [
 
 const managerNav: NavItem[] = [
   { to: "/", label: "Главная", icon: LayoutDashboard, end: true },
+  { to: "/leads", label: "Лиды", icon: Target },
   { to: "/referral", label: "Рефералка", icon: Link2 },
   { to: "/earnings", label: "Начисления", icon: Wallet },
   { to: "/profile", label: "Профиль", icon: UserRound },

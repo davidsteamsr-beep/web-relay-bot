@@ -179,6 +179,37 @@ export interface ManagerDashboard {
   recent_earnings: ManagerEarningPreview[];
 }
 
+export type LeadStatus = "ACTIVE" | "SUCCESS" | "CLOSED";
+
+export interface Lead {
+  id: number;
+  business_name: string;
+  contacts: string[];
+  note: string | null;
+  status: LeadStatus;
+  status_label: string;
+  status_reaction: string | null;
+  status_changed_at: string | null;
+  created_at: string;
+  message_url: string | null;
+  owner: UserBrief | null;
+}
+
+export interface LeadCounts {
+  active: number;
+  success: number;
+  closed: number;
+}
+
+export interface LeadList {
+  items: Lead[];
+  total: number;
+  page: number;
+  page_size: number;
+  pages: number;
+  counts: LeadCounts;
+}
+
 export interface ReferralTransaction {
   id: number;
   user_id: number;
@@ -229,6 +260,11 @@ export interface AppSettings {
   bot_username: string;
   channel_id: string;
   channel_configured: boolean;
+  reports_chat_id: string;
+  reports_topic_id: string;
+  reports_configured: boolean;
+  lead_success_reactions: string;
+  lead_closed_reactions: string;
   webapp_url: string;
   admins_count: number;
 }

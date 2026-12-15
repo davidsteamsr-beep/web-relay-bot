@@ -3,6 +3,7 @@ import {
   ArrowUpRight,
   CircleDollarSign,
   MousePointerClick,
+  Target,
   Users,
   Wallet,
 } from "lucide-react";
@@ -105,6 +106,25 @@ export function ManagerHome() {
               },
             ]}
           />
+
+          <Link
+            to="/leads"
+            className="liquid-card flex items-center gap-3.5 p-4 transition duration-300 hover:border-white/[0.16] active:scale-[0.99]"
+          >
+            <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.04]">
+              <span className="absolute -inset-[5px] rounded-full border border-dashed border-white/[0.07]" />
+              <Target className="h-[19px] w-[19px] text-chrome-200" strokeWidth={1.8} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-semibold tracking-[-0.015em] text-white">
+                Мои лиды
+              </span>
+              <span className="mt-0.5 block truncate text-[12.5px] text-chrome-500">
+                Бизнесы из «Отчётов» и статусы
+              </span>
+            </span>
+            <ArrowUpRight className="h-4 w-4 shrink-0 text-chrome-500" />
+          </Link>
 
           <section>
             <SectionHeader

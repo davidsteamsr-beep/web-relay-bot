@@ -6,18 +6,32 @@ import html
 import logging
 
 from aiogram import F, Router
+from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import Command, CommandObject, CommandStart
-from aiogram.types import ChatJoinRequest, ChatMemberUpdated, Message
+from aiogram.types import ChatJoinRequest, ChatMemberUpdated, Message, MessageReactionUpdated
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.core.config import settings
 from app.core.security import TelegramUser
 from app.db.enums import ActionType, Role
-from app.db.models import User
+from app.db.models import Lead, User
 from app.services.activity import log_activity
 from app.services.channel_members import JOINED_STATUSES, remember_channel_member
+from app.services.leads import (
+    apply_admin_reaction,
+    build_lead_status_text,
+    create_lead_from_report,
+    is_admin_actor,
+)
 from app.services.stats import admin_dashboard
-from app.services.users import apply_referrer, record_referral_click, upsert_telegram_user
+from app.services.users import (
+    apply_referrer,
+    get_user_by_telegram_id,
+    record_referral_click,
+    upsert_telegram_user,
+)
 
 logger = logging.getLogger(__name__)
 router = Router(name="main")
@@ -191,6 +205,97 @@ async def on_chat_join_request(update: ChatJoinRequest, session: AsyncSession) -
         {"telegram_id": applicant.id, "username": applicant.username},
     )
     logger.info("Заявка на вступление в канал от %s", applicant.id)
+
+
+def _is_reports_topic_message(message: Message) -> bool:
+    """Сообщение в настроенном топике «Отчёты» (не команда, не бот)."""
+    chat_id = settings.reports_chat_id_int
+    topic_id = settings.reports_topic_id_int
+    if chat_id is None or topic_id is None or message.chat.id != chat_id:
+        return False
+    if message.message_thread_id != topic_id:
+        return False
+    sender = message.from_user
+    if sender is None or sender.is_bot:
+        return False
+    text = message.text or message.caption or ""
+    if not text.strip() or text.lstrip().startswith("/"):
+        return False
+    return True
+
+
+@router.message(_is_reports_topic_message)
+async def on_report_message(
+    message: Message,
+    session: AsyncSession,
+    db_user: User | None,
+) -> None:
+    """Менеджер пишет бизнес в топик «Отчёты» — создаём лид и отвечаем статус-карточкой."""
+    if db_user is None or db_user.is_blocked or db_user.role is not Role.MANAGER:
+        return
+    text = message.text or message.caption or ""
+    lead, created = await create_lead_from_report(
+        session,
+        chat_id=message.chat.id,
+        thread_id=message.message_thread_id,
+        message_id=message.message_id,
+        author=db_user,
+        text=text,
+    )
+    if lead is None or not created:
+        return
+    try:
+        sent = await message.reply(
+            build_lead_status_text(lead, db_user),
+            disable_web_page_preview=True,
+        )
+    except TelegramAPIError:
+        logger.exception("Не удалось ответить на лид в топике «Отчёты»")
+        return
+    lead.telegram_bot_message_id = sent.message_id
+    await session.flush()
+
+
+@router.message_reaction()
+async def on_message_reaction(update: MessageReactionUpdated, session: AsyncSession) -> None:
+    """Реакция администратора на сообщение лида меняет его статус."""
+    reports_chat_id = settings.reports_chat_id_int
+    if reports_chat_id is None or update.chat.id != reports_chat_id:
+        return
+    actor = update.user
+    if actor is None or actor.is_bot:
+        return
+    admin = await get_user_by_telegram_id(session, actor.id)
+    if not is_admin_actor(admin):
+        return
+    lead = await session.scalar(
+        select(Lead)
+        .options(selectinload(Lead.owner))
+        .where(
+            Lead.telegram_chat_id == update.chat.id,
+            or_(
+                Lead.telegram_message_id == update.message_id,
+                Lead.telegram_bot_message_id == update.message_id,
+            ),
+        )
+    )
+    if lead is None:
+        return
+    emojis = [
+        item.emoji
+        for item in update.new_reaction
+        if getattr(item, "emoji", None)
+    ]
+    changed = await apply_admin_reaction(session, lead=lead, admin=admin, emojis=emojis)
+    if changed and lead.telegram_bot_message_id:
+        try:
+            await update.bot.edit_message_text(
+                chat_id=lead.telegram_chat_id,
+                message_id=lead.telegram_bot_message_id,
+                text=build_lead_status_text(lead, lead.owner),
+            )
+        except TelegramAPIError as exc:
+            logger.warning("Не удалось обновить статус-карточку лида #%s: %s", lead.id, exc)
 
 
 @router.message(F.text.startswith("/"))

@@ -126,14 +126,19 @@ async def cmd_help(message: Message, db_user: User | None) -> None:
     if db_user is not None and db_user.is_blocked:
         await message.answer(BLOCKED_TEXT)
         return
-    await message.answer(
-        "🖤 <b>WEB RELAY — помощь</b>\n\n"
-        "/start — открыть приложение и меню\n"
-        "/app — кнопка запуска Mini App\n"
-        "/help — эта справка\n\n"
-        "Все остальные действия доступны внутри Mini App.",
-        reply_markup=None,
-    )
+    lines = [
+        "🖤 <b>WEB RELAY — помощь</b>",
+        "",
+        "/start — открыть приложение и меню",
+        "/app — кнопка запуска Mini App",
+        "/help — эта справка",
+    ]
+    if is_admin_actor(db_user):
+        lines.append("/chatid — ID чата и топика (настройка лидов)")
+        lines.append("/emoji — custom_emoji_id премиум-эмодзи")
+    lines.append("")
+    lines.append("Все остальные действия доступны внутри Mini App.")
+    await message.answer("\n".join(lines), reply_markup=None)
 
 
 @router.message(Command("stats"))
@@ -157,6 +162,23 @@ async def cmd_stats(message: Message, session: AsyncSession, db_user: User | Non
         "Подробности — в Mini App."
     )
     await message.answer(text)
+
+
+@router.message(Command("chatid"))
+async def cmd_chatid(message: Message, db_user: User | None) -> None:
+    """Показывает ID чата и топика — для настройки REPORTS_CHAT_ID / REPORTS_TOPIC_ID."""
+    if not is_admin_actor(db_user):
+        return
+    thread_id = message.message_thread_id
+    topic = str(thread_id) if thread_id is not None else "нет (General)"
+    await message.answer(
+        "🪪 <b>ID чата</b>\n\n"
+        f"Чат: <code>{message.chat.id}</code>\n"
+        f"Тип: <code>{message.chat.type}</code>\n"
+        f"Топик: <code>{topic}</code>\n\n"
+        "Для Render: <code>REPORTS_CHAT_ID</code> — значение «Чат», "
+        "<code>REPORTS_TOPIC_ID</code> — значение «Топик»."
+    )
 
 
 @router.chat_member()

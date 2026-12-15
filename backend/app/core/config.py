@@ -83,9 +83,11 @@ class Settings(BaseSettings):
     lead_closed_reactions: str = "👎,❌,💔,🚫"
     # Премиум-эмодзи (custom emoji) для статусов лида: custom_emoji_id через запятую.
     # ID стабильны: узнайте их командой /emoji в личке с ботом.
-    lead_active_custom_emoji_ids: str = ""
-    lead_success_custom_emoji_ids: str = ""
-    lead_closed_custom_emoji_ids: str = ""
+    # Заданы три реакции команды: активный / успешный / закрытый.
+    # Если премиум-реакции заданы, обычные эмодзи из LEAD_*_REACTIONS игнорируются.
+    lead_active_custom_emoji_ids: str = "5453952087543015968"
+    lead_success_custom_emoji_ids: str = "5456122837028857707"
+    lead_closed_custom_emoji_ids: str = "5453904641039298473"
 
     # База данных
     database_url: str = "sqlite+aiosqlite:///./webrelay.db"

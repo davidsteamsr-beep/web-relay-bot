@@ -159,6 +159,9 @@ def reaction_status(reaction: str | None) -> LeadStatus | None:
     normalized = _norm_emoji(reaction)
     if not normalized:
         return None
+    if settings.lead_custom_emojis_configured:
+        # Когда настроены премиум-реакции, обычные эмодзи ничего не меняют.
+        return None
     success = {_norm_emoji(item) for item in settings.lead_success_reaction_list}
     closed = {_norm_emoji(item) for item in settings.lead_closed_reaction_list}
     if normalized in success:

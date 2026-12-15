@@ -237,9 +237,18 @@ def _is_reports_topic_message(message: Message) -> bool:
     """Сообщение в настроенном топике «Отчёты» (не команда, не бот)."""
     chat_id = settings.reports_chat_id_int
     topic_id = settings.reports_topic_id_int
-    if chat_id is None or topic_id is None or message.chat.id != chat_id:
+    if chat_id is None or message.chat.id != chat_id:
+        return False
+    if topic_id is None:
+        logger.warning("REPORTS_TOPIC_ID не задан — лиды из «Отчётов» не создаются")
         return False
     if message.message_thread_id != topic_id:
+        if message.from_user is not None and not message.from_user.is_bot:
+            logger.info(
+                "Сообщение в группе лидов вне топика «Отчёты»: thread=%s, ожидается %s",
+                message.message_thread_id,
+                topic_id,
+            )
         return False
     sender = message.from_user
     if sender is None or sender.is_bot:
@@ -257,7 +266,15 @@ async def on_report_message(
     db_user: User | None,
 ) -> None:
     """Менеджер пишет бизнес в топик «Отчёты» — создаём лид и отвечаем статус-карточкой."""
+    sender = message.from_user
+    author_id = sender.id if sender is not None else None
     if db_user is None or db_user.is_blocked or db_user.role is not Role.MANAGER:
+        logger.info(
+            "Сообщение в «Отчётах» от telegram_id=%s проигнорировано: роль=%s, blocked=%s",
+            author_id,
+            db_user.role.value if db_user is not None else "нет в базе",
+            bool(db_user and db_user.is_blocked),
+        )
         return
     text = message.text or message.caption or ""
     lead, created = await create_lead_from_report(

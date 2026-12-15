@@ -41,6 +41,10 @@ STATUS_ICONS: dict[LeadStatus, str] = {
     LeadStatus.CLOSED: "🔴",
 }
 
+# Премиум-эмодзи приходят в реакции как ReactionTypeCustomEmoji с custom_emoji_id,
+# поэтому в БД и в карте реакций храним их с префиксом: "custom:<id>".
+CUSTOM_REACTION_PREFIX = "custom:"
+
 
 @dataclass(slots=True)
 class ParsedReport:
@@ -121,8 +125,38 @@ def is_admin_actor(user: User | None) -> bool:
     return user.role is Role.ADMIN or (user.telegram_id is not None and user.telegram_id in settings.admin_id_list)
 
 
-def reaction_status(emoji: str | None) -> LeadStatus | None:
-    normalized = _norm_emoji(emoji)
+def custom_reaction_key(custom_emoji_id: str) -> str:
+    return f"{CUSTOM_REACTION_PREFIX}{custom_emoji_id.strip()}"
+
+
+def reaction_key(*, emoji: str | None = None, custom_emoji_id: str | None = None) -> str | None:
+    """Ключ реакции: обычный эмодзи как есть, премиум-эмодзи — custom:<id>."""
+    if custom_emoji_id and custom_emoji_id.strip():
+        return custom_reaction_key(custom_emoji_id)
+    value = (emoji or "").strip()
+    return value or None
+
+
+def custom_emoji_id_of(reaction: str | None) -> str | None:
+    if reaction and reaction.startswith(CUSTOM_REACTION_PREFIX):
+        return reaction[len(CUSTOM_REACTION_PREFIX):]
+    return None
+
+
+def reaction_status(reaction: str | None) -> LeadStatus | None:
+    if not reaction:
+        return None
+    custom_id = custom_emoji_id_of(reaction)
+    if custom_id is not None:
+        if custom_id in settings.lead_success_custom_emoji_id_list:
+            return LeadStatus.SUCCESS
+        if custom_id in settings.lead_closed_custom_emoji_id_list:
+            return LeadStatus.CLOSED
+        if custom_id in settings.lead_active_custom_emoji_id_list:
+            return LeadStatus.ACTIVE
+        return None
+
+    normalized = _norm_emoji(reaction)
     if not normalized:
         return None
     success = {_norm_emoji(item) for item in settings.lead_success_reaction_list}
@@ -135,17 +169,31 @@ def reaction_status(emoji: str | None) -> LeadStatus | None:
 
 
 def derive_status(reactions: dict[str, str]) -> tuple[LeadStatus, str | None]:
-    """Статус лида по реакциям админов: успех важнее отказа, нет реакций — активный."""
-    closed_emoji: str | None = None
-    for emoji in reactions.values():
-        status = reaction_status(emoji)
+    """Статус лида по реакциям админов: успех важнее отказа, отказ важнее «активного»."""
+    closed_reaction: str | None = None
+    active_reaction: str | None = None
+    for reaction in reactions.values():
+        status = reaction_status(reaction)
         if status is LeadStatus.SUCCESS:
-            return LeadStatus.SUCCESS, emoji
-        if status is LeadStatus.CLOSED and closed_emoji is None:
-            closed_emoji = emoji
-    if closed_emoji is not None:
-        return LeadStatus.CLOSED, closed_emoji
+            return LeadStatus.SUCCESS, reaction
+        if status is LeadStatus.CLOSED and closed_reaction is None:
+            closed_reaction = reaction
+        if status is LeadStatus.ACTIVE and active_reaction is None:
+            active_reaction = reaction
+    if closed_reaction is not None:
+        return LeadStatus.CLOSED, closed_reaction
+    if active_reaction is not None:
+        return LeadStatus.ACTIVE, active_reaction
     return LeadStatus.ACTIVE, None
+
+
+def pick_reaction(reactions: list[str]) -> str | None:
+    """Из нескольких реакций админа выбирает решающую: успех > отказ > активный."""
+    for target in (LeadStatus.SUCCESS, LeadStatus.CLOSED, LeadStatus.ACTIVE):
+        for reaction in reactions:
+            if reaction_status(reaction) is target:
+                return reaction
+    return None
 
 
 def lead_out(lead: Lead) -> LeadOut:
@@ -174,18 +222,24 @@ def build_lead_status_text(lead: Lead, owner: User | None = None) -> str:
         lines.append(f"👤 Менеджер: {html.escape(owner_label)}")
     lines.append("")
     status_line = f"{STATUS_ICONS[lead.status]} Статус: <b>{lead.status.title}</b>"
-    if lead.status_reaction:
+    if lead.status_reaction and custom_emoji_id_of(lead.status_reaction) is None:
         status_line += f" · реакция {html.escape(lead.status_reaction)}"
     lines.append(status_line)
     if lead.status is LeadStatus.ACTIVE:
-        success = settings.lead_success_reaction_list
-        closed = settings.lead_closed_reaction_list
-        hint_success = success[0] if success else "🔥"
-        hint_closed = closed[0] if closed else "❌"
-        lines.append(
-            f"<i>Реакция админа на сообщение или карточку: {html.escape(hint_success)} — успех, "
-            f"{html.escape(hint_closed)} — закрыт. Снятие реакции вернёт «Активный».</i>"
-        )
+        if settings.lead_custom_emojis_configured:
+            lines.append(
+                "<i>Статус задаёт премиум-реакция администратора на сообщение или карточку. "
+                "Снятие реакции вернёт «Активный».</i>"
+            )
+        else:
+            success = settings.lead_success_reaction_list
+            closed = settings.lead_closed_reaction_list
+            hint_success = success[0] if success else "🔥"
+            hint_closed = closed[0] if closed else "❌"
+            lines.append(
+                f"<i>Реакция админа на сообщение или карточку: {html.escape(hint_success)} — успех, "
+                f"{html.escape(hint_closed)} — закрыт. Снятие реакции вернёт «Активный».</i>"
+            )
     return "\n".join(lines)
 
 
@@ -245,30 +299,23 @@ async def apply_admin_reaction(
     *,
     lead: Lead,
     admin: User,
-    emojis: list[str],
+    reactions: list[str],
 ) -> bool:
-    """Учитывает реакцию админа на сообщение лида. Возвращает True, если статус изменился."""
+    """Учитывает реакции админа на сообщение лида. Возвращает True, если статус изменился."""
     key = str(admin.telegram_id) if admin.telegram_id is not None else f"id:{admin.id}"
-    current: str | None = None
-    for emoji in emojis:
-        status = reaction_status(emoji)
-        if status is LeadStatus.SUCCESS:
-            current = emoji
-            break
-        if status is LeadStatus.CLOSED and current is None:
-            current = emoji
+    current = pick_reaction(reactions)
 
-    reactions = dict(lead.admin_reactions or {})
+    stored = dict(lead.admin_reactions or {})
     if current is None:
-        reactions.pop(key, None)
+        stored.pop(key, None)
     else:
-        reactions[key] = current
-    lead.admin_reactions = reactions
+        stored[key] = current
+    lead.admin_reactions = stored
 
     previous = lead.status
-    new_status, deciding = derive_status(reactions)
+    new_status, deciding = derive_status(stored)
     if new_status is previous:
-        lead.status_reaction = deciding if new_status is not LeadStatus.ACTIVE else None
+        lead.status_reaction = deciding
         return False
 
     lead.status = new_status

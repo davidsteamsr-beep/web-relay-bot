@@ -265,6 +265,7 @@ export interface AppSettings {
   reports_configured: boolean;
   lead_success_reactions: string;
   lead_closed_reactions: string;
+  lead_custom_emoji_count: number;
   webapp_url: string;
   admins_count: number;
 }

@@ -6,6 +6,7 @@ import html
 import logging
 
 from aiogram import F, Router
+from aiogram.enums import MessageEntityType
 from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.types import ChatJoinRequest, ChatMemberUpdated, Message, MessageReactionUpdated
@@ -23,7 +24,10 @@ from app.services.leads import (
     apply_admin_reaction,
     build_lead_status_text,
     create_lead_from_report,
+    custom_emoji_id_of,
     is_admin_actor,
+    reaction_key,
+    reaction_status,
 )
 from app.services.stats import admin_dashboard
 from app.services.users import (
@@ -281,12 +285,18 @@ async def on_message_reaction(update: MessageReactionUpdated, session: AsyncSess
     )
     if lead is None:
         return
-    emojis = [
-        item.emoji
-        for item in update.new_reaction
-        if getattr(item, "emoji", None)
-    ]
-    changed = await apply_admin_reaction(session, lead=lead, admin=admin, emojis=emojis)
+    emojis = _reaction_keys(update)
+    for reaction in emojis:
+        custom_id = custom_emoji_id_of(reaction)
+        if custom_id is not None and reaction_status(reaction) is None:
+            logger.warning(
+                "Неизвестная премиум-реакция custom_emoji_id=%s на лиде #%s от админа %s — "
+                "добавьте ID в LEAD_*_CUSTOM_EMOJI_IDS",
+                custom_id,
+                lead.id,
+                actor.id,
+            )
+    changed = await apply_admin_reaction(session, lead=lead, admin=admin, reactions=emojis)
     if changed and lead.telegram_bot_message_id:
         try:
             await update.bot.edit_message_text(
@@ -296,6 +306,50 @@ async def on_message_reaction(update: MessageReactionUpdated, session: AsyncSess
             )
         except TelegramAPIError as exc:
             logger.warning("Не удалось обновить статус-карточку лида #%s: %s", lead.id, exc)
+
+
+@router.message(Command("emoji"))
+async def cmd_emoji_ids(message: Message, db_user: User | None) -> None:
+    """Показывает custom_emoji_id премиум-эмодзи, присланных вместе с командой (ADMIN, личка)."""
+    if message.chat.type != "private":
+        return
+    if not is_admin_actor(db_user):
+        return
+    ids = [
+        entity.custom_emoji_id
+        for entity in (message.entities or [])
+        if entity.type == MessageEntityType.CUSTOM_EMOJI and entity.custom_emoji_id
+    ]
+    if not ids:
+        await message.answer(
+            "💎 <b>Премиум-эмодзи для лидов</b>\n\n"
+            "Пришлите команду вместе с премиум-эмодзи, например:\n"
+            "<code>/emoji 🔥</code>\n\n"
+            "Я верну их <code>custom_emoji_id</code> для переменных "
+            "<code>LEAD_ACTIVE_CUSTOM_EMOJI_IDS</code>, "
+            "<code>LEAD_SUCCESS_CUSTOM_EMOJI_IDS</code> и "
+            "<code>LEAD_CLOSED_CUSTOM_EMOJI_IDS</code>."
+        )
+        return
+    value = "\n".join(f"<code>{html.escape(item)}</code>" for item in ids)
+    await message.answer(
+        "💎 <b>custom_emoji_id</b>\n\n"
+        f"{value}\n\n"
+        "Вставьте ID в переменные окружения для нужных статусов лидов."
+    )
+
+
+def _reaction_keys(update: MessageReactionUpdated) -> list[str]:
+    """Реакции из апдейта: обычные эмодзи и премиум-эмодзи (custom:<id>)."""
+    keys: list[str] = []
+    for item in update.new_reaction:
+        key = reaction_key(
+            emoji=getattr(item, "emoji", None),
+            custom_emoji_id=getattr(item, "custom_emoji_id", None),
+        )
+        if key is not None:
+            keys.append(key)
+    return keys
 
 
 @router.message(F.text.startswith("/"))

@@ -29,6 +29,7 @@ class SettingsOut(BaseModel):
     reports_configured: bool = False
     lead_success_reactions: str = ""
     lead_closed_reactions: str = ""
+    lead_custom_emoji_count: int = 0
     webapp_url: str
     admins_count: int
 

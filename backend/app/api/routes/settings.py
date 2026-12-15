@@ -29,6 +29,7 @@ async def _build_settings(session: AsyncSession) -> SettingsOut:
         reports_configured=settings.reports_configured,
         lead_success_reactions=settings.lead_success_reactions,
         lead_closed_reactions=settings.lead_closed_reactions,
+        lead_custom_emoji_count=settings.lead_custom_emoji_count,
         webapp_url=settings.webapp_url,
         admins_count=int(admins_count),
     )

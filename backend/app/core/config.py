@@ -81,6 +81,11 @@ class Settings(BaseSettings):
     # Снятие реакции возвращает лид в «активный».
     lead_success_reactions: str = "👍,🔥,🏆,🤝,✅,❤️"
     lead_closed_reactions: str = "👎,❌,💔,🚫"
+    # Премиум-эмодзи (custom emoji) для статусов лида: custom_emoji_id через запятую.
+    # ID стабильны: узнайте их командой /emoji в личке с ботом.
+    lead_active_custom_emoji_ids: str = ""
+    lead_success_custom_emoji_ids: str = ""
+    lead_closed_custom_emoji_ids: str = ""
 
     # База данных
     database_url: str = "sqlite+aiosqlite:///./webrelay.db"
@@ -184,6 +189,30 @@ class Settings(BaseSettings):
     @property
     def lead_closed_reaction_list(self) -> list[str]:
         return self._split_reactions(self.lead_closed_reactions)
+
+    @property
+    def lead_active_custom_emoji_id_list(self) -> list[str]:
+        return self._split_reactions(self.lead_active_custom_emoji_ids)
+
+    @property
+    def lead_success_custom_emoji_id_list(self) -> list[str]:
+        return self._split_reactions(self.lead_success_custom_emoji_ids)
+
+    @property
+    def lead_closed_custom_emoji_id_list(self) -> list[str]:
+        return self._split_reactions(self.lead_closed_custom_emoji_ids)
+
+    @property
+    def lead_custom_emoji_count(self) -> int:
+        return (
+            len(self.lead_active_custom_emoji_id_list)
+            + len(self.lead_success_custom_emoji_id_list)
+            + len(self.lead_closed_custom_emoji_id_list)
+        )
+
+    @property
+    def lead_custom_emojis_configured(self) -> bool:
+        return bool(self.lead_custom_emoji_count)
 
     @property
     def normalized_bot_username(self) -> str:

@@ -7,6 +7,7 @@ import {
   Percent,
   Save,
   ShieldCheck,
+  Sparkles,
   Users,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -176,6 +177,16 @@ export function AdminSettings() {
                 : "не настроен"
             }
             warning={!data.reports_configured}
+          />
+          <SettingRow
+            icon={Sparkles}
+            label="Премиум-реакции лидов"
+            value={
+              data.lead_custom_emoji_count > 0
+                ? `${data.lead_custom_emoji_count} из 3`
+                : "обычные эмодзи"
+            }
+            warning={false}
           />
           <SettingRow icon={Globe} label="Mini App URL" value={data.webapp_url || "не задан"} />
           <SettingRow

@@ -299,6 +299,36 @@ async def on_report_message(
     await session.flush()
 
 
+def _is_reports_topic_anonymous(message: Message) -> bool:
+    """Анонимный пост в топике «Отчёты»: автор скрыт, писал админ от имени группы."""
+    chat_id = settings.reports_chat_id_int
+    topic_id = settings.reports_topic_id_int
+    if chat_id is None or topic_id is None or message.chat.id != chat_id:
+        return False
+    if message.message_thread_id != topic_id:
+        return False
+    sender = message.from_user
+    if sender is None or not sender.is_bot or message.sender_chat is None:
+        return False
+    text = message.text or message.caption or ""
+    return bool(text.strip()) and not text.lstrip().startswith("/")
+
+
+@router.message(_is_reports_topic_anonymous)
+async def on_report_anonymous(message: Message) -> None:
+    """Лиду нужен автор-менеджер, а анонимный админ пишет от имени группы — подсказываем."""
+    logger.info("Анонимный пост в топике «Отчёты»: автор скрыт, лид не создан")
+    try:
+        await message.reply(
+            "🕶 <b>Пост отправлен анонимно</b>\n\n"
+            "Автор скрыт, поэтому лид не создан. Отправьте сообщение от своего имени — "
+            "снимите галочку «Оставаться анонимным» при отправке.",
+            disable_web_page_preview=True,
+        )
+    except TelegramAPIError:
+        logger.exception("Не удалось ответить на анонимный пост в «Отчётах»")
+
+
 @router.message_reaction()
 async def on_message_reaction(update: MessageReactionUpdated, session: AsyncSession) -> None:
     """Реакция администратора на сообщение лида меняет его статус."""

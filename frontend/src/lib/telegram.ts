@@ -61,6 +61,33 @@ export function openExternalLink(url: string): void {
   window.open(url, "_blank", "noopener,noreferrer");
 }
 
+/** Ссылка на системный дозвон: в ней только цифры и «+», иначе набор ломается. */
+export function telLink(phone: string): string {
+  return `tel:${(phone || "").replace(/[^\d+]/g, "")}`;
+}
+
+/**
+ * Открывает системный дозвон.
+ *
+ * Telegram WebApp.openLink поддерживает только http/https и молча игнорирует
+ * `tel:`, поэтому создаём настоящую ссылку и кликаем ею из пользовательского
+ * жеста — так WebView передаёт номер системе.
+ */
+export function startPhoneCall(phone: string): void {
+  const href = telLink(phone);
+  if (href === "tel:") return;
+  const link = document.createElement("a");
+  link.href = href;
+  link.rel = "noopener";
+  link.style.display = "none";
+  document.body.appendChild(link);
+  try {
+    link.click();
+  } finally {
+    link.remove();
+  }
+}
+
 export function isTelegramEnvironment(): boolean {
   return Boolean(getTelegram()?.initData);
 }

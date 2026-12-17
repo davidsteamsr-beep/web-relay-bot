@@ -26,7 +26,7 @@ import {
 import { api, extractErrorMessage } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { formatNumber, formatPhone, plural } from "../../lib/format";
-import { haptic, openExternalLink } from "../../lib/telegram";
+import { haptic, openExternalLink, telLink } from "../../lib/telegram";
 import type { CallResult, Messenger, PhoneContact } from "../../lib/types";
 import { useToast } from "../../store/ToastContext";
 
@@ -136,7 +136,10 @@ export function ManagerBase() {
     const openPending = () => {
       if (document.visibilityState !== "visible") return;
       const pending = readPending();
-      if (pending) setResultTarget((current) => current ?? pending);
+      if (pending) {
+        setCallTarget(null);
+        setResultTarget((current) => current ?? pending);
+      }
     };
     document.addEventListener("visibilitychange", openPending);
     window.addEventListener("focus", openPending);
@@ -145,6 +148,16 @@ export function ManagerBase() {
       document.removeEventListener("visibilitychange", openPending);
       window.removeEventListener("focus", openPending);
     };
+  }, []);
+
+  // Дозвон открывается системным диалером: когда приложение уходит в фон,
+  // шторка «Позвонить» больше не нужна.
+  useEffect(() => {
+    const closeOnHide = () => {
+      if (document.visibilityState === "hidden") setCallTarget(null);
+    };
+    document.addEventListener("visibilitychange", closeOnHide);
+    return () => document.removeEventListener("visibilitychange", closeOnHide);
   }, []);
 
   const loadMore = async () => {
@@ -164,14 +177,6 @@ export function ManagerBase() {
     } finally {
       setLoadingMore(false);
     }
-  };
-
-  const startCall = () => {
-    if (!callTarget) return;
-    localStorage.setItem(PENDING_KEY, JSON.stringify(callTarget));
-    setResultTarget(null);
-    setCallTarget(null);
-    window.location.href = `tel:${callTarget.phone.replace(/[^\d+]/g, "")}`;
   };
 
   const openResult = () => {
@@ -336,14 +341,18 @@ export function ManagerBase() {
         description={callTarget ? callTarget.business_name : undefined}
         footer={
           <div className="space-y-2">
-            <Button
-              full
-              size="lg"
-              icon={<Phone className="h-4 w-4" />}
-              onClick={startCall}
+            <a
+              href={callTarget ? telLink(callTarget.phone) : undefined}
+              onClick={() => {
+                if (!callTarget) return;
+                localStorage.setItem(PENDING_KEY, JSON.stringify(callTarget));
+                haptic("medium");
+              }}
+              className="btn-metal h-[50px] w-full rounded-[14px] px-5 text-[16px] tracking-[-0.01em]"
             >
+              <Phone className="h-4 w-4" />
               Позвонить
-            </Button>
+            </a>
             <button
               type="button"
               onClick={openResult}

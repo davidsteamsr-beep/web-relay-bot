@@ -41,7 +41,7 @@ import {
   relativeTime,
   truncate,
 } from "../../lib/format";
-import { haptic, openExternalLink } from "../../lib/telegram";
+import { haptic, startPhoneCall } from "../../lib/telegram";
 import type { CallResult, Lead, LeadCounts, LeadStatus, UserBrief } from "../../lib/types";
 import { useToast } from "../../store/ToastContext";
 
@@ -254,9 +254,7 @@ function LeadRow({
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() =>
-                    openExternalLink(`tel:${lead.phone.replace(/[^\d+]/g, "")}`)
-                  }
+                  onClick={() => startPhoneCall(lead.phone)}
                   className="flex min-w-0 flex-1 items-center gap-2 rounded-xl bg-white/[0.05] px-3 py-2.5 text-left transition active:bg-white/[0.09]"
                 >
                   <Phone className="h-4 w-4 shrink-0 text-chrome-500" strokeWidth={2} />

@@ -24,7 +24,7 @@ import {
 import { api, extractErrorMessage } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { displayName, formatDate, formatMoney, formatPhone, relativeTime } from "../../lib/format";
-import { haptic, openExternalLink } from "../../lib/telegram";
+import { haptic, startPhoneCall } from "../../lib/telegram";
 import type { CallResult, Lead, LeadCounts, LeadStatus } from "../../lib/types";
 
 const PAGE_SIZE = 20;
@@ -147,7 +147,7 @@ function LeadCard({ lead, index }: { lead: Lead; index: number }) {
           type="button"
           onClick={() => {
             haptic("light");
-            openExternalLink(`tel:${lead.phone.replace(/[^\d+]/g, "")}`);
+            startPhoneCall(lead.phone);
           }}
           className="flex w-full items-center gap-2 rounded-xl bg-white/[0.05] px-3 py-2.5 text-left transition active:bg-white/[0.09]"
         >

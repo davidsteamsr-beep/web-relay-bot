@@ -70,14 +70,25 @@ export function telLink(phone: string): string {
  * Открывает системный дозвон.
  *
  * Telegram WebApp.openLink поддерживает только http/https и молча игнорирует
- * `tel:`, поэтому создаём настоящую ссылку и кликаем ею из пользовательского
- * жеста — так WebView передаёт номер системе.
+ * `tel:`, а обычный `<a href="tel:">` внутри WebView/iframe не всегда
+ * обрабатывается. `window.open` из пользовательского жеста — единственный
+ * способ, который передаёт номер системному диалеру и в приложениях Telegram,
+ * и в мобильных браузерах.
  */
 export function startPhoneCall(phone: string): void {
   const href = telLink(phone);
   if (href === "tel:") return;
+
+  try {
+    window.open(href, "_blank", "noopener,noreferrer");
+    return;
+  } catch {
+    // Некоторые WebView бросают исключение на нестандартной схеме.
+  }
+
   const link = document.createElement("a");
   link.href = href;
+  link.target = "_blank";
   link.rel = "noopener";
   link.style.display = "none";
   document.body.appendChild(link);
@@ -85,6 +96,33 @@ export function startPhoneCall(phone: string): void {
     link.click();
   } finally {
     link.remove();
+  }
+}
+
+/** Копирует текст в буфер обмена (с запасным путём для старых WebView). */
+export async function copyToClipboard(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Буфер может быть недоступен без разрешения — пробуем ниже.
+  }
+  try {
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.top = "-1000px";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    const ok = document.execCommand("copy");
+    area.remove();
+    return ok;
+  } catch {
+    return false;
   }
 }
 

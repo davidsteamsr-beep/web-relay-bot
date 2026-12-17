@@ -26,7 +26,12 @@ import {
 import { api, extractErrorMessage } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { formatNumber, formatPhone, plural } from "../../lib/format";
-import { haptic, openExternalLink, telLink } from "../../lib/telegram";
+import {
+  copyToClipboard,
+  haptic,
+  openExternalLink,
+  startPhoneCall,
+} from "../../lib/telegram";
 import type { CallResult, Messenger, PhoneContact } from "../../lib/types";
 import { useToast } from "../../store/ToastContext";
 
@@ -176,6 +181,25 @@ export function ManagerBase() {
       setError(extractErrorMessage(reason));
     } finally {
       setLoadingMore(false);
+    }
+  };
+
+  const startCall = () => {
+    if (!callTarget) return;
+    localStorage.setItem(PENDING_KEY, JSON.stringify(callTarget));
+    haptic("medium");
+    startPhoneCall(callTarget.phone);
+  };
+
+  const copyNumber = async () => {
+    if (!callTarget) return;
+    const ok = await copyToClipboard(callTarget.phone);
+    if (ok) {
+      haptic("success");
+      toast.success("Номер скопирован", formatPhone(callTarget.phone));
+    } else {
+      haptic("error");
+      toast.error("Не удалось скопировать", "Наберите номер вручную");
     }
   };
 
@@ -340,23 +364,26 @@ export function ManagerBase() {
         title="Позвонить"
         description={callTarget ? callTarget.business_name : undefined}
         footer={
-          <div className="space-y-2">
-            <a
-              href={callTarget ? telLink(callTarget.phone) : undefined}
-              onClick={() => {
-                if (!callTarget) return;
-                localStorage.setItem(PENDING_KEY, JSON.stringify(callTarget));
-                haptic("medium");
-              }}
+          <div className="space-y-1">
+            <button
+              type="button"
+              onClick={startCall}
               className="btn-metal h-[50px] w-full rounded-[14px] px-5 text-[16px] tracking-[-0.01em]"
             >
               <Phone className="h-4 w-4" />
               Позвонить
-            </a>
+            </button>
+            <button
+              type="button"
+              onClick={() => void copyNumber()}
+              className="w-full py-1.5 text-center text-[12.5px] font-medium text-chrome-500 transition active:text-white"
+            >
+              Скопировать номер
+            </button>
             <button
               type="button"
               onClick={openResult}
-              className="w-full py-1 text-center text-[12.5px] font-medium text-chrome-500 transition active:text-white"
+              className="w-full py-0.5 text-center text-[12.5px] font-medium text-chrome-600 transition active:text-white"
             >
               Звонок не открылся — отметить итог
             </button>
@@ -372,7 +399,8 @@ export function ManagerBase() {
               <p className="mt-2 text-[13px] leading-snug text-chrome-500">{callTarget.address}</p>
             ) : null}
             <p className="mt-4 text-[12.5px] leading-relaxed text-chrome-600">
-              После звонка вернитесь в приложение — откроется выбор итога.
+              После звонка вернитесь в приложение — откроется выбор итога. Если
+              диалер не открылся, скопируйте номер и наберите вручную.
             </p>
           </div>
         ) : null}

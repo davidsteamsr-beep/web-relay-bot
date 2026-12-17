@@ -1,7 +1,6 @@
 import {
   Activity,
   ChevronRight,
-  CircleDollarSign,
   Images,
   Settings2,
   Target,
@@ -10,7 +9,7 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { PageHeader } from "../../components/ui";
-import { formatNumber, formatPercent, plural } from "../../lib/format";
+import { formatNumber, plural } from "../../lib/format";
 import { api } from "../../lib/api";
 import { useApi } from "../../lib/useApi";
 import { useAuth } from "../../store/AuthContext";
@@ -23,8 +22,7 @@ export function AdminMore() {
     { to: "/profile", label: "Мой профиль", hint: roleTitle, icon: UserRound },
     { to: "/users", label: "Пользователи", hint: "Роли и доступ", icon: Users },
     { to: "/publications", label: "Работы", hint: "Лента канала", icon: Images },
-    { to: "/leads", label: "Лиды", hint: "Бизнесы из «Отчётов»", icon: Target },
-    { to: "/referrals", label: "Рефералы", hint: "Сделки и выплаты", icon: CircleDollarSign },
+    { to: "/leads", label: "Лиды", hint: "Звонки и статусы", icon: Target },
     { to: "/activity", label: "Журнал", hint: "События системы", icon: Activity },
     { to: "/settings", label: "Настройки", hint: "Ставка и окружение", icon: Settings2 },
   ];
@@ -51,7 +49,11 @@ export function AdminMore() {
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[12px] text-chrome-400">
           <span className="flex items-center gap-1.5">
             <span className="h-1.5 w-1.5 rounded-full bg-white/60" />
-            ставка {formatPercent(data?.totals.referral_percent ?? 10)}
+            в базе {formatNumber(data?.totals.base_contacts ?? 0)}
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="h-1.5 w-1.5 rounded-full bg-white/60" />
+            на проверке {formatNumber(data?.totals.leads_review ?? 0)}
           </span>
           <span className="flex items-center gap-1.5">
             <span

@@ -24,12 +24,6 @@ async def _build_settings(session: AsyncSession) -> SettingsOut:
         bot_username=settings.normalized_bot_username,
         channel_id=settings.channel_id,
         channel_configured=settings.channel_id_int is not None,
-        reports_chat_id=str(settings.reports_chat_id_int or ""),
-        reports_topic_id=settings.reports_topic_id,
-        reports_configured=settings.reports_configured,
-        lead_success_reactions=settings.lead_success_reactions,
-        lead_closed_reactions=settings.lead_closed_reactions,
-        lead_custom_emoji_count=settings.lead_custom_emoji_count,
         webapp_url=settings.webapp_url,
         admins_count=int(admins_count),
     )

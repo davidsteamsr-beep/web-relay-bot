@@ -3,7 +3,6 @@ import {
   Activity,
   Ban,
   ChevronRight,
-  CircleDollarSign,
   Ellipsis,
   Images,
   Link2,
@@ -13,13 +12,11 @@ import {
   UserPlus,
   UserRoundCheck,
   Users,
-  Wallet,
 } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ActivityFeed } from "../../components/ActivityFeed";
 import { PublicationCard } from "../../components/PublicationCard";
-import { TransactionCard } from "../../components/TransactionCard";
 import { UserCard } from "../../components/UserCard";
 import {
   Avatar,
@@ -39,7 +36,6 @@ import {
   displayName,
   formatDate,
   formatFullDate,
-  formatMoney,
   formatNumber,
   relativeTime,
   roleLabel,
@@ -51,20 +47,19 @@ import { usePaged } from "../../lib/usePaged";
 import { useAuth } from "../../store/AuthContext";
 import { useToast } from "../../store/ToastContext";
 
-type DetailTab = "invited" | "earned" | "works" | "journal";
+type DetailTab = "invited" | "works" | "journal";
 
 const roles: Role[] = ["NEW", "MANAGER", "EXECUTOR", "ADMIN"];
 
 const roleDescriptions: Record<Role, string> = {
   NEW: "Без доступа — только экран ожидания",
-  MANAGER: "Реферальная ссылка и начисления",
+  MANAGER: "База звонков и лиды",
   EXECUTOR: "Работы в канал и статистика",
   ADMIN: "Полный доступ ко всем разделам",
 };
 
 const tabs: Array<{ value: DetailTab; label: string }> = [
   { value: "invited", label: "Приглашённые" },
-  { value: "earned", label: "Начисления" },
   { value: "works", label: "Работы" },
   { value: "journal", label: "Журнал" },
 ];
@@ -254,12 +249,6 @@ export function AdminUserDetail() {
           onClick={() => setTab("works")}
         />
         <LinkRow
-          icon={CircleDollarSign}
-          label="Начисления"
-          value={formatMoney(data.earned_total)}
-          onClick={() => setTab("earned")}
-        />
-        <LinkRow
           icon={Activity}
           label="Журнал"
           value={formatDate(data.last_seen_at, false)}
@@ -318,7 +307,6 @@ export function AdminUserDetail() {
 
       <div className="mt-3">
         {tab === "invited" ? <InvitedTab userId={data.id} /> : null}
-        {tab === "earned" ? <TransactionsTab userId={data.id} direction="earned" /> : null}
         {tab === "works" ? <WorksTab userId={data.id} /> : null}
         {tab === "journal" ? <JournalTab userId={data.id} /> : null}
       </div>
@@ -528,43 +516,6 @@ function InvitedTab({ userId }: { userId: number }) {
           onClick={() => navigate(`/users/${invited.id}`)}
         />
       ))}
-    </div>
-  );
-}
-
-function TransactionsTab({
-  userId,
-  direction,
-}: {
-  userId: number;
-  direction: "earned" | "deals";
-}) {
-  const { items, total, loading, loadingMore, error, hasMore, loadMore, refresh } = usePaged(
-    (page) => api.userTransactions(userId, direction, page, 20),
-    `${userId}|${direction}`,
-  );
-
-  if (loading) return <ListSkeleton rows={3} tall />;
-  if (error) return <ErrorState message={error} onRetry={refresh} />;
-  if (!items.length) {
-    return (
-      <EmptyState
-        icon={CircleDollarSign}
-        title={direction === "earned" ? "Начислений нет" : "Сделок нет"}
-        description={
-          direction === "earned"
-            ? "Комиссии по приглашённым появятся здесь."
-            : "Сделок с этим пользователем пока нет."
-        }
-      />
-    );
-  }
-  return (
-    <div className="space-y-2">
-      {items.map((transaction) => (
-        <TransactionCard key={transaction.id} transaction={transaction} />
-      ))}
-      <LoadMore hasMore={hasMore} loading={loadingMore} onClick={loadMore} total={total} />
     </div>
   );
 }

@@ -1,14 +1,13 @@
 import {
-  CircleDollarSign,
   Images,
   LayoutDashboard,
   Link2,
   MoreHorizontal,
+  Phone,
   Send,
   Target,
   UserRound,
   Users,
-  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import type { Role } from "./lib/types";
@@ -25,8 +24,8 @@ export interface NavItem {
 const adminNav: NavItem[] = [
   { to: "/", label: "Обзор", icon: LayoutDashboard, end: true },
   { to: "/users", label: "Юзеры", icon: Users },
+  { to: "/leads", label: "Лиды", icon: Target },
   { to: "/publications", label: "Работы", icon: Images },
-  { to: "/referrals", label: "Рефералы", icon: CircleDollarSign },
   {
     to: "/more",
     label: "Ещё",
@@ -45,9 +44,9 @@ const executorNav: NavItem[] = [
 
 const managerNav: NavItem[] = [
   { to: "/", label: "Главная", icon: LayoutDashboard, end: true },
+  { to: "/base", label: "База", icon: Phone },
   { to: "/leads", label: "Лиды", icon: Target },
   { to: "/referral", label: "Рефералка", icon: Link2 },
-  { to: "/earnings", label: "Начисления", icon: Wallet },
   { to: "/profile", label: "Профиль", icon: UserRound },
 ];
 

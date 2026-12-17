@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
-from app.schemas.common import ORMModel, UtcDateTime
-from app.schemas.common import ORMModel, UtcDateTime, UserBrief
+from app.schemas.common import ORMModel, UserBrief, UtcDateTime
 
 
 class ActivityOut(ORMModel):
@@ -24,12 +23,6 @@ class SettingsOut(BaseModel):
     bot_username: str
     channel_id: str
     channel_configured: bool
-    reports_chat_id: str = ""
-    reports_topic_id: str = ""
-    reports_configured: bool = False
-    lead_success_reactions: str = ""
-    lead_closed_reactions: str = ""
-    lead_custom_emoji_count: int = 0
     webapp_url: str
     admins_count: int
 

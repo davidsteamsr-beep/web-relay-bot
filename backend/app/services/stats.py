@@ -12,9 +12,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.config import settings
-from app.db.enums import Role, TransactionStatus
+from app.db.enums import LeadStatus, Role, TransactionStatus
 from app.db.models import (
     ActivityLog,
+    Lead,
+    PhoneContact,
     Publication,
     ReferralClick,
     ReferralTransaction,
@@ -122,6 +124,9 @@ async def admin_dashboard(session: AsyncSession) -> AdminDashboardOut:
         point.earnings = _money(earnings_by_day.get(day, Decimal("0")))
 
     percent = await get_referral_percent(session)
+    lead_rows = await session.execute(select(Lead.status, func.count(Lead.id)).group_by(Lead.status))
+    lead_counts = {status: int(count) for status, count in lead_rows}
+    base_contacts = await session.scalar(select(func.count(PhoneContact.id))) or 0
     totals = AdminTotals(
         users=int(users_total),
         admins=role_counts.get(Role.ADMIN, 0),
@@ -137,6 +142,11 @@ async def admin_dashboard(session: AsyncSession) -> AdminDashboardOut:
         pending_total=_money(pending),
         referral_percent=float(percent),
         channel_configured=settings.channel_id_int is not None,
+        leads_review=lead_counts.get(LeadStatus.REVIEW, 0),
+        leads_active=lead_counts.get(LeadStatus.ACTIVE, 0),
+        leads_success=lead_counts.get(LeadStatus.SUCCESS, 0),
+        leads_closed=lead_counts.get(LeadStatus.CLOSED, 0),
+        base_contacts=int(base_contacts),
     )
 
     return AdminDashboardOut(
@@ -276,6 +286,16 @@ async def manager_dashboard(session: AsyncSession, user: User) -> ManagerDashboa
         for tx in recent
     ]
 
+    base_count = await session.scalar(
+        select(func.count(PhoneContact.id)).where(PhoneContact.owner_id == user.id)
+    ) or 0
+    own_lead_rows = await session.execute(
+        select(Lead.status, func.count(Lead.id))
+        .where(Lead.owner_id == user.id)
+        .group_by(Lead.status)
+    )
+    own_lead_counts = {status: int(count) for status, count in own_lead_rows}
+
     return ManagerDashboardOut(
         invited_total=int(invited_total),
         invited_active=int(invited_active),
@@ -287,4 +307,8 @@ async def manager_dashboard(session: AsyncSession, user: User) -> ManagerDashboa
         referral_link=referral_link_for(user),
         weekly=[points[day] for day in days],
         recent_earnings=recent_earnings,
+        base_count=int(base_count),
+        leads_active=own_lead_counts.get(LeadStatus.ACTIVE, 0),
+        leads_success=own_lead_counts.get(LeadStatus.SUCCESS, 0),
+        leads_closed=own_lead_counts.get(LeadStatus.CLOSED, 0),
     )

@@ -41,8 +41,13 @@ class MediaType(str, Enum):
 
 
 class LeadStatus(str, Enum):
-    """Статус лида из топика «Отчёты»."""
+    """Статус лида после звонка.
 
+    REVIEW — лид попал к админам и ждёт решения; менеджер его пока не видит.
+    ACTIVE / CLOSED / SUCCESS — статусы, которые администратор выставил вручную.
+    """
+
+    REVIEW = "REVIEW"
     ACTIVE = "ACTIVE"
     SUCCESS = "SUCCESS"
     CLOSED = "CLOSED"
@@ -50,9 +55,42 @@ class LeadStatus(str, Enum):
     @property
     def title(self) -> str:
         return {
+            LeadStatus.REVIEW: "На проверке",
             LeadStatus.ACTIVE: "Активный",
             LeadStatus.SUCCESS: "Успешный",
             LeadStatus.CLOSED: "Закрытый",
+        }[self]
+
+
+class CallResult(str, Enum):
+    """Итог звонка менеджера по номеру из базы."""
+
+    NO_ANSWER = "NO_ANSWER"
+    REFUSED = "REFUSED"
+    DEMO = "DEMO"
+
+    @property
+    def title(self) -> str:
+        return {
+            CallResult.NO_ANSWER: "Не ответил",
+            CallResult.REFUSED: "Отказался",
+            CallResult.DEMO: "Согласился на демо",
+        }[self]
+
+
+class Messenger(str, Enum):
+    """Мессенджер, в котором менеджер нашёл бизнес после демо."""
+
+    MAX = "MAX"
+    TELEGRAM = "TELEGRAM"
+    WHATSAPP = "WHATSAPP"
+
+    @property
+    def title(self) -> str:
+        return {
+            Messenger.MAX: "Max",
+            Messenger.TELEGRAM: "Telegram",
+            Messenger.WHATSAPP: "WhatsApp",
         }[self]
 
 
@@ -76,8 +114,10 @@ class ActionType:
     REFERRAL_PAID = "REFERRAL_PAID"
     SETTINGS_UPDATED = "SETTINGS_UPDATED"
     ADMIN_GRANTED = "ADMIN_GRANTED"
+    BASE_ASSIGNED = "BASE_ASSIGNED"
     LEAD_CREATED = "LEAD_CREATED"
     LEAD_STATUS_CHANGED = "LEAD_STATUS_CHANGED"
+    SEND_SESSION_STARTED = "SEND_SESSION_STARTED"
 
 
 ACTION_TITLES: dict[str, str] = {
@@ -98,6 +138,8 @@ ACTION_TITLES: dict[str, str] = {
     ActionType.REFERRAL_PAID: "Выплата реферальных",
     ActionType.SETTINGS_UPDATED: "Изменение настроек",
     ActionType.ADMIN_GRANTED: "Выдача прав администратора",
-    ActionType.LEAD_CREATED: "Лид из топика «Отчёты»",
+    ActionType.BASE_ASSIGNED: "Номера выданы менеджеру",
+    ActionType.LEAD_CREATED: "Лид после звонка",
     ActionType.LEAD_STATUS_CHANGED: "Смена статуса лида",
+    ActionType.SEND_SESSION_STARTED: "Старт выдачи базы",
 }

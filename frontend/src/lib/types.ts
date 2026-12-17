@@ -1,5 +1,4 @@
 export type Role = "NEW" | "ADMIN" | "EXECUTOR" | "MANAGER";
-export type TransactionStatus = "PENDING" | "PAID";
 export type MediaType = "PHOTO" | "VIDEO" | "DOCUMENT" | "LINK";
 export type Money = number | string;
 
@@ -114,12 +113,12 @@ export interface AdminTotals {
   invited: number;
   publications: number;
   referral_clicks: number;
-  deals: number;
-  accrued_total: number;
-  paid_total: number;
-  pending_total: number;
-  referral_percent: number;
   channel_configured: boolean;
+  leads_review: number;
+  leads_active: number;
+  leads_success: number;
+  leads_closed: number;
+  base_contacts: number;
 }
 
 export interface AdminDashboard {
@@ -151,21 +150,6 @@ export interface ExecutorDashboard {
   recent_publications: Publication[];
 }
 
-export interface ManagerEarningPreview {
-  id: number;
-  amount: number;
-  percent: number;
-  status: TransactionStatus;
-  created_at: string;
-  deal_code: string;
-  invited_user: {
-    id: number;
-    username: string | null;
-    first_name: string | null;
-    last_name: string | null;
-  } | null;
-}
-
 export interface ManagerDashboard {
   invited_total: number;
   invited_active: number;
@@ -176,26 +160,53 @@ export interface ManagerDashboard {
   referral_clicks: number;
   referral_link: string;
   weekly: DailyPoint[];
-  recent_earnings: ManagerEarningPreview[];
+  base_count: number;
+  leads_active: number;
+  leads_success: number;
+  leads_closed: number;
 }
 
-export type LeadStatus = "ACTIVE" | "SUCCESS" | "CLOSED";
+export type LeadStatus = "REVIEW" | "ACTIVE" | "SUCCESS" | "CLOSED";
+export type CallResult = "NO_ANSWER" | "REFUSED" | "DEMO";
+export type Messenger = "MAX" | "TELEGRAM" | "WHATSAPP";
+
+export interface PhoneContact {
+  id: number;
+  phone: string;
+  business_name: string;
+  address: string | null;
+  created_at: string;
+}
+
+export interface PhoneContactList {
+  items: PhoneContact[];
+  total: number;
+  page: number;
+  page_size: number;
+  pages: number;
+}
 
 export interface Lead {
   id: number;
   business_name: string;
-  contacts: string[];
+  phone: string;
+  address: string | null;
+  contact_person: string | null;
   note: string | null;
+  result: CallResult;
+  result_label: string;
+  messenger: Messenger | null;
+  messenger_label: string | null;
+  messenger_contact: string | null;
   status: LeadStatus;
   status_label: string;
-  status_reaction: string | null;
   status_changed_at: string | null;
   created_at: string;
-  message_url: string | null;
   owner: UserBrief | null;
 }
 
 export interface LeadCounts {
+  review: number;
   active: number;
   success: number;
   closed: number;
@@ -210,30 +221,6 @@ export interface LeadList {
   counts: LeadCounts;
 }
 
-export interface ReferralTransaction {
-  id: number;
-  user_id: number;
-  invited_user_id: number;
-  deal_code: string;
-  commission_amount: Money;
-  percent: Money;
-  amount: Money;
-  status: TransactionStatus;
-  created_at: string;
-  paid_at: string | null;
-  note: string | null;
-  user: UserBrief | null;
-  invited_user: UserBrief | null;
-  created_by: UserBrief | null;
-}
-
-export interface AccrualResult {
-  transaction: ReferralTransaction;
-  percent: number;
-  amount: number;
-  balance_hint: string;
-}
-
 export interface ReferralOverview {
   referral_link: string;
   percent: number;
@@ -246,26 +233,12 @@ export interface ReferralOverview {
   deals: number;
 }
 
-export interface ReferralSummary {
-  total_accrued: number;
-  paid_total: number;
-  pending_total: number;
-  deals: number;
-  percent: number;
-}
-
 export interface AppSettings {
   referral_percent: number;
   max_referral_percent: number;
   bot_username: string;
   channel_id: string;
   channel_configured: boolean;
-  reports_chat_id: string;
-  reports_topic_id: string;
-  reports_configured: boolean;
-  lead_success_reactions: string;
-  lead_closed_reactions: string;
-  lead_custom_emoji_count: number;
   webapp_url: string;
   admins_count: number;
 }
@@ -273,15 +246,6 @@ export interface AppSettings {
 export interface ActivityTypeOption {
   value: string;
   title: string;
-}
-
-export interface AccrualPayload {
-  referrer_id: number;
-  invited_user_id: number;
-  commission_amount: string | number;
-  deal_code?: string;
-  payout_now: boolean;
-  note?: string;
 }
 
 export interface UserCreatePayload {

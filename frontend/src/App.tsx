@@ -8,7 +8,7 @@ import { AdminDashboard } from "./pages/admin/AdminDashboard";
 import { AdminUsers } from "./pages/admin/AdminUsers";
 import { AdminUserDetail } from "./pages/admin/AdminUserDetail";
 import { AdminPublications } from "./pages/admin/AdminPublications";
-import { AdminReferrals } from "./pages/admin/AdminReferrals";
+import { AdminLeads } from "./pages/admin/AdminLeads";
 import { AdminMore } from "./pages/admin/AdminMore";
 import { AdminActivity } from "./pages/admin/AdminActivity";
 import { AdminSettings } from "./pages/admin/AdminSettings";
@@ -17,9 +17,9 @@ import { ExecutorPublications } from "./pages/executor/ExecutorPublications";
 import { SubmitWork } from "./pages/executor/SubmitWork";
 import { ExecutorReferral } from "./pages/executor/ExecutorReferral";
 import { ManagerHome } from "./pages/manager/ManagerHome";
+import { ManagerBase } from "./pages/manager/ManagerBase";
 import { ManagerLeads } from "./pages/manager/ManagerLeads";
 import { ManagerReferral } from "./pages/manager/ManagerReferral";
-import { ManagerEarnings } from "./pages/manager/ManagerEarnings";
 
 function AdminRoutes() {
   return (
@@ -28,8 +28,7 @@ function AdminRoutes() {
       <Route path="/users" element={<AdminUsers />} />
       <Route path="/users/:id" element={<AdminUserDetail />} />
       <Route path="/publications" element={<AdminPublications />} />
-      <Route path="/referrals" element={<AdminReferrals />} />
-      <Route path="/leads" element={<ManagerLeads />} />
+      <Route path="/leads" element={<AdminLeads />} />
       <Route path="/more" element={<AdminMore />} />
       <Route path="/activity" element={<AdminActivity />} />
       <Route path="/settings" element={<AdminSettings />} />
@@ -56,9 +55,9 @@ function ManagerRoutes() {
   return (
     <Routes>
       <Route path="/" element={<ManagerHome />} />
+      <Route path="/base" element={<ManagerBase />} />
       <Route path="/leads" element={<ManagerLeads />} />
       <Route path="/referral" element={<ManagerReferral />} />
-      <Route path="/earnings" element={<ManagerEarnings />} />
       <Route path="/profile" element={<ProfilePage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

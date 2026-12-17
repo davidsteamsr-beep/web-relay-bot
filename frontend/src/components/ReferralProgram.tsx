@@ -1,11 +1,9 @@
 import { motion } from "framer-motion";
-import { ChevronRight, Link2, Percent, Wallet } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { Link2, Percent } from "lucide-react";
 import { api } from "../lib/api";
 import {
   displayName,
   formatDate,
-  formatMoney,
   formatNumber,
   formatPercent,
   plural,
@@ -13,7 +11,6 @@ import {
 import { useApi } from "../lib/useApi";
 import {
   Avatar,
-  Badge,
   CopyField,
   EmptyState,
   ErrorState,
@@ -29,7 +26,6 @@ export function ReferralProgram({
   title: string;
   subtitle: string;
 }) {
-  const navigate = useNavigate();
   const { data, loading, error, refresh } = useApi(() => api.myReferral(), []);
 
   return (
@@ -80,18 +76,11 @@ export function ReferralProgram({
           </div>
 
           <div className="overflow-hidden rounded-[18px] bg-[#1c1c1e]">
-            <div className="flex items-center gap-3 border-b border-white/[0.06] px-4 py-3">
-              <Wallet className="h-[18px] w-[18px] shrink-0 text-chrome-500" strokeWidth={1.8} />
-              <span className="flex-1 text-[15px] text-white">Заработано</span>
-              <span className="text-[15px] font-medium text-[#30d158]">
-                {formatMoney(data.earned_total)}
-              </span>
-            </div>
             <div className="flex items-center gap-3 px-4 py-3">
-              <Wallet className="h-[18px] w-[18px] shrink-0 text-chrome-500" strokeWidth={1.8} />
-              <span className="flex-1 text-[15px] text-white">В ожидании</span>
-              <span className="text-[15px] font-medium text-[#ffd60a]">
-                {formatMoney(data.pending_total)}
+              <Link2 className="h-[18px] w-[18px] shrink-0 text-chrome-500" strokeWidth={1.8} />
+              <span className="flex-1 text-[15px] text-white">Активные приглашённые</span>
+              <span className="text-[15px] font-medium text-white">
+                {formatNumber(data.invited_active)}
               </span>
             </div>
           </div>
@@ -123,32 +112,11 @@ export function ReferralProgram({
                         {formatDate(user.created_at, false)}
                       </p>
                     </div>
-                    <div className="shrink-0 text-right">
-                      <p className="text-[14px] font-semibold text-white">
-                        {formatMoney(user.earned_for_referrer)}
-                      </p>
-                      <p className="text-[11px] text-chrome-500">комиссия</p>
-                    </div>
                   </div>
                 ))}
               </div>
             )}
           </section>
-
-          {data.earned_total > 0 || data.pending_total > 0 ? (
-            <button
-              type="button"
-              onClick={() => navigate("/earnings")}
-              className="flex w-full items-center gap-3 rounded-[18px] bg-[#1c1c1e] px-4 py-3.5 text-left transition active:bg-[#232326]"
-            >
-              <Wallet className="h-[18px] w-[18px] shrink-0 text-chrome-500" strokeWidth={1.8} />
-              <span className="flex-1 text-[15px] text-white">История начислений</span>
-              <Badge tone={data.pending_total > 0 ? "warn" : "success"} dot>
-                {data.pending_total > 0 ? "ожидают" : "выплачено"}
-              </Badge>
-              <ChevronRight className="h-4 w-4 shrink-0 text-chrome-600" />
-            </button>
-          ) : null}
         </div>
       ) : null}
     </div>

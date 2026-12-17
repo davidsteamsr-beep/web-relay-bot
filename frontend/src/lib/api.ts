@@ -1,27 +1,27 @@
 import type {
-  AccrualPayload,
-  AccrualResult,
   ActivityFilters,
   ActivityItem,
   ActivityTypeOption,
   AdminDashboard,
   AppSettings,
   AuthResponse,
+  CallResult,
   Community,
   ExecutorDashboard,
+  Lead,
   LeadList,
   LeadStatus,
   ManagerDashboard,
   MeResponse,
+  Messenger,
   Page,
+  PhoneContactList,
   Publication,
   PublicationFilters,
   ReferralOverview,
-  ReferralSummary,
-  ReferralTransaction,
   Role,
-  TransactionStatus,
   User,
+  UserBrief,
   UserCreatePayload,
   UserDetail,
   UserFilters,
@@ -206,13 +206,37 @@ export const api = {
     return request<ManagerDashboard>("/stats/manager");
   },
 
-  // ── Лиды ───────────────────────────────────────────────────
+  // ── База и лиды ────────────────────────────────────────────
+  baseContacts(page = 1, pageSize = 20): Promise<PhoneContactList> {
+    return request<PhoneContactList>(`/base${qs({ page, page_size: pageSize })}`);
+  },
+  saveCallResult(
+    contactId: number,
+    payload: {
+      result: CallResult;
+      business_name?: string;
+      phone?: string;
+      note?: string;
+      contact_person?: string;
+      messenger?: Messenger;
+      messenger_contact?: string;
+    },
+  ): Promise<Lead> {
+    return request<Lead>(`/base/${contactId}/result`, jsonInit("POST", payload));
+  },
   leads(params: {
     status?: LeadStatus;
+    owner_id?: number;
     page?: number;
     page_size?: number;
   }): Promise<LeadList> {
     return request<LeadList>(`/leads${qs({ ...params })}`);
+  },
+  leadManagers(): Promise<UserBrief[]> {
+    return request<UserBrief[]>("/leads/managers");
+  },
+  setLeadStatus(id: number, status: LeadStatus): Promise<Lead> {
+    return request<Lead>(`/leads/${id}/status`, jsonInit("PATCH", { status }));
   },
 
   // ── Пользователи (ADMIN) ───────────────────────────────────
@@ -237,16 +261,6 @@ export const api = {
   userInvited(id: number): Promise<User[]> {
     return request<User[]>(`/users/${id}/invited`);
   },
-  userTransactions(
-    id: number,
-    direction: "earned" | "deals" = "earned",
-    page = 1,
-    pageSize = 20,
-  ): Promise<Page<ReferralTransaction>> {
-    return request<Page<ReferralTransaction>>(
-      `/users/${id}/transactions${qs({ direction, page, page_size: pageSize })}`,
-    );
-  },
   userPublications(id: number, page = 1, pageSize = 20): Promise<Page<Publication>> {
     return request<Page<Publication>>(`/users/${id}/publications${qs({ page, page_size: pageSize })}`);
   },
@@ -268,32 +282,6 @@ export const api = {
   },
   myReferral(): Promise<ReferralOverview> {
     return request<ReferralOverview>("/me/referral");
-  },
-  myTransactions(
-    page = 1,
-    pageSize = 20,
-    status?: TransactionStatus,
-  ): Promise<Page<ReferralTransaction>> {
-    return request<Page<ReferralTransaction>>(
-      `/me/transactions${qs({ page, page_size: pageSize, status })}`,
-    );
-  },
-  referrals(params: {
-    status?: TransactionStatus;
-    search?: string;
-    page?: number;
-    page_size?: number;
-  }): Promise<Page<ReferralTransaction>> {
-    return request<Page<ReferralTransaction>>(`/referrals${qs({ ...params })}`);
-  },
-  referralSummary(): Promise<ReferralSummary> {
-    return request<ReferralSummary>("/referrals/summary");
-  },
-  accrue(payload: AccrualPayload): Promise<AccrualResult> {
-    return request<AccrualResult>("/referrals/accruals", jsonInit("POST", payload));
-  },
-  setTransactionStatus(id: number, status: TransactionStatus): Promise<ReferralTransaction> {
-    return request<ReferralTransaction>(`/referrals/${id}/status`, jsonInit("PATCH", { status }));
   },
 
   // ── Журнал (ADMIN) ─────────────────────────────────────────

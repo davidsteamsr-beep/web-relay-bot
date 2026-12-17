@@ -3,9 +3,11 @@ from app.db.models import (
     AppSetting,
     Base,
     Lead,
+    PhoneContact,
     Publication,
     ReferralClick,
     ReferralTransaction,
+    SendSession,
     User,
     utcnow,
 )
@@ -15,9 +17,11 @@ __all__ = [
     "AppSetting",
     "Base",
     "Lead",
+    "PhoneContact",
     "Publication",
     "ReferralClick",
     "ReferralTransaction",
+    "SendSession",
     "User",
     "utcnow",
 ]

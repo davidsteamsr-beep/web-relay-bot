@@ -24,6 +24,11 @@ class AdminTotals(BaseModel):
     pending_total: float = 0.0
     referral_percent: float = 10.0
     channel_configured: bool = False
+    leads_review: int = 0
+    leads_active: int = 0
+    leads_success: int = 0
+    leads_closed: int = 0
+    base_contacts: int = 0
 
 
 class AdminDashboardOut(BaseModel):
@@ -52,6 +57,10 @@ class ManagerDashboardOut(BaseModel):
     referral_link: str
     weekly: list[DailyPoint]
     recent_earnings: list[dict] = Field(default_factory=list)
+    base_count: int = 0
+    leads_active: int = 0
+    leads_success: int = 0
+    leads_closed: int = 0
 
 
 class InvitedUserOut(UserOut):

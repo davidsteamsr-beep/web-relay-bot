@@ -57,18 +57,20 @@ export function ProfilePage() {
       </div>
 
       <div className="mt-2 overflow-hidden rounded-[18px] bg-[#1c1c1e]">
-        <button
-          type="button"
-          onClick={() => navigate(isAdmin ? "/referrals" : "/referral")}
-          className="flex w-full items-center gap-3 border-b border-white/[0.06] px-4 py-3 text-left transition active:bg-white/[0.04]"
-        >
-          <Users className="h-[18px] w-[18px] shrink-0 text-chrome-500" strokeWidth={1.8} />
-          <span className="flex-1 text-[15px] text-white">Приглашённые</span>
-          <span className="text-[15px] text-chrome-400">
-            {formatNumber(user.referrals_count)}
-          </span>
-          <ChevronRight className="h-4 w-4 shrink-0 text-chrome-600" />
-        </button>
+        {!isAdmin ? (
+          <button
+            type="button"
+            onClick={() => navigate("/referral")}
+            className="flex w-full items-center gap-3 border-b border-white/[0.06] px-4 py-3 text-left transition active:bg-white/[0.04]"
+          >
+            <Users className="h-[18px] w-[18px] shrink-0 text-chrome-500" strokeWidth={1.8} />
+            <span className="flex-1 text-[15px] text-white">Приглашённые</span>
+            <span className="text-[15px] text-chrome-400">
+              {formatNumber(user.referrals_count)}
+            </span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-chrome-600" />
+          </button>
+        ) : null}
         {isAdmin ? (
           <Link
             to="/activity"
@@ -94,7 +96,7 @@ export function ProfilePage() {
         ) : null}
       </div>
 
-      <CopyField value={referralLink} label="Ваша ссылка" className="mt-2" />
+      {!isAdmin ? <CopyField value={referralLink} label="Ваша ссылка" className="mt-2" /> : null}
 
       {isAdmin ? <MyActions /> : null}
 

@@ -20,7 +20,6 @@ ALLOWED_UPDATES = [
     "callback_query",
     "chat_member",
     "chat_join_request",
-    "message_reaction",
 ]
 
 _dispatcher: Dispatcher | None = None
@@ -30,12 +29,13 @@ def create_dispatcher() -> Dispatcher:
     dispatcher = Dispatcher(storage=MemoryStorage())
     dispatcher.message.middleware(DbSessionMiddleware())
     dispatcher.message.middleware(UserSyncMiddleware())
+    # Кнопки выбора менеджера в /send.
+    dispatcher.callback_query.middleware(DbSessionMiddleware())
+    dispatcher.callback_query.middleware(UserSyncMiddleware())
     # Участники канала: нужна только сессия БД, пользователя создаёт сам обработчик.
     dispatcher.chat_member.middleware(DbSessionMiddleware())
     # Заявки на вступление в закрытый канал.
     dispatcher.chat_join_request.middleware(DbSessionMiddleware())
-    # Реакции администраторов на лиды в топике «Отчёты».
-    dispatcher.message_reaction.middleware(DbSessionMiddleware())
     dispatcher.include_router(handlers_router)
     return dispatcher
 

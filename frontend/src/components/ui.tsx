@@ -24,7 +24,7 @@ import {
 import { createPortal } from "react-dom";
 import { cn } from "../lib/cn";
 import { haptic } from "../lib/telegram";
-import type { Role, TransactionStatus } from "../lib/types";
+import type { Role } from "../lib/types";
 import { initials, roleLabel } from "../lib/format";
 
 /* ─────────────────────────── Buttons ─────────────────────────── */
@@ -248,14 +248,6 @@ export function RoleBadge({ role }: { role: Role }) {
           ? "warn"
           : "neutral";
   return <Badge tone={tone}>{roleLabel(role)}</Badge>;
-}
-
-export function StatusBadge({ status }: { status: TransactionStatus }) {
-  return (
-    <Badge tone={status === "PAID" ? "success" : "warn"} dot>
-      {status === "PAID" ? "Выплачено" : "Ожидает"}
-    </Badge>
-  );
 }
 
 /* ─────────────────────────── Avatar ─────────────────────────── */

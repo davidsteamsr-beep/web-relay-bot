@@ -1,4 +1,4 @@
-import type { Role, TransactionStatus, UserBrief } from "./types";
+import type { Role, UserBrief } from "./types";
 
 const moneyFormatter = new Intl.NumberFormat("ru-RU", {
   style: "currency",
@@ -121,8 +121,12 @@ export function roleLabel(role: Role): string {
   return { NEW: "Новый", ADMIN: "Администратор", EXECUTOR: "Исполнитель", MANAGER: "Менеджер" }[role];
 }
 
-export function statusLabel(status: TransactionStatus): string {
-  return status === "PAID" ? "Выплачено" : "Ожидает";
+export function formatPhone(value: string | null | undefined): string {
+  const digits = (value ?? "").replace(/\D/g, "");
+  if (digits.length === 11 && (digits[0] === "7" || digits[0] === "8")) {
+    return `+7 ${digits.slice(1, 4)} ${digits.slice(4, 7)}-${digits.slice(7, 9)}-${digits.slice(9)}`;
+  }
+  return value || "—";
 }
 
 export function pluralize(count: number, forms: [string, string, string]): string {

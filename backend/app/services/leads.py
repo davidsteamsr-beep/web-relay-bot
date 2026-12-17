@@ -1,8 +1,10 @@
-"""Лиды менеджеров из топика «Отчёты».
+"""База номеров и лиды после звонков.
 
-Менеджер публикует бизнес в топик «Отчёты» — бот создаёт лид со статусом «Активный».
-Статус меняют реакции администраторов на исходное сообщение:
-успех (🔥/🏆/…), отказ (❌/👎/…) или снятие реакции — снова активный.
+Админ выдаёт номера менеджеру командой /send — они попадают в таблицу
+``phone_contacts``. Менеджер звонит и выбирает итог: не ответил, отказался
+или согласился на демо. Любой итог убирает номер из базы и создаёт лид со
+статусом «На проверке». Дальше администратор вручную ставит «Активный»,
+«Закрытый» или «Успешный» — и только тогда лид виден менеджеру.
 """
 
 from __future__ import annotations
@@ -10,338 +12,328 @@ from __future__ import annotations
 import html
 import logging
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.config import settings
-from app.db.enums import ActionType, LeadStatus, Role
-from app.db.models import Lead, User, utcnow
-from app.schemas.leads import LeadCounts, LeadListOut, LeadOut
+from app.db.enums import ActionType, CallResult, LeadStatus, Messenger, Role
+from app.db.models import Lead, PhoneContact, SendSession, User, utcnow
+from app.schemas.common import UserBrief
+from app.schemas.leads import (
+    CallResultIn,
+    LeadCounts,
+    LeadListOut,
+    LeadOut,
+    PhoneContactListOut,
+    PhoneContactOut,
+)
 from app.services.activity import log_activity
+from app.services.telegram_notify import notify_user
 
 logger = logging.getLogger(__name__)
 
-URL_RE = re.compile(r"(?:https?://|www\.)[^\s<>()]+|(?:t\.me|telegram\.me)/[^\s<>()]+", re.IGNORECASE)
-EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
-USERNAME_RE = re.compile(r"(?<![\w@])@[A-Za-z][A-Za-z0-9_]{3,31}\b")
-PHONE_RE = re.compile(r"(?<!\w)\+?\d[\d\s\-()]{7,}\d(?!\w)")
-LEADING_JUNK_RE = re.compile(r"^\s*(?:[-–—•·*]+|\d+[.)])\s*")
-
+PHONE_FIELD_RE = re.compile(r"^\s*\+?[\d\s\-()]{9,}\s*$")
+LINE_SPLIT_RE = re.compile(r"\s*[|;\t]\s*")
 MAX_NAME = 160
-MAX_NOTE = 1200
-MAX_CONTACTS = 12
-PHONE_MIN_DIGITS = 10
+MAX_ADDRESS = 256
+MAX_NOTE = 1500
+MAX_PHONE = 24
 
+MANAGER_VISIBLE_STATUSES = (LeadStatus.ACTIVE, LeadStatus.CLOSED, LeadStatus.SUCCESS)
 STATUS_ICONS: dict[LeadStatus, str] = {
+    LeadStatus.REVIEW: "🕓",
     LeadStatus.ACTIVE: "🟡",
     LeadStatus.SUCCESS: "🟢",
     LeadStatus.CLOSED: "🔴",
 }
 
-# Премиум-эмодзи приходят в реакции как ReactionTypeCustomEmoji с custom_emoji_id,
-# поэтому в БД и в карте реакций храним их с префиксом: "custom:<id>".
-CUSTOM_REACTION_PREFIX = "custom:"
+
+@dataclass(slots=True)
+class ParsedContact:
+    phone: str
+    business_name: str
+    address: str | None
 
 
 @dataclass(slots=True)
-class ParsedReport:
-    business_name: str
-    contacts: list[str]
-    note: str | None
-
-
-def _norm_emoji(value: str | None) -> str:
-    return (value or "").replace("\ufe0f", "").strip()
-
-
-def extract_contacts(text: str) -> list[str]:
-    """Достаёт из текста ссылки, почты, @username и телефоны в порядке появления."""
-    taken: list[tuple[int, int]] = []
-    found: list[tuple[int, str]] = []
-    for pattern in (URL_RE, EMAIL_RE, USERNAME_RE, PHONE_RE):
-        for match in pattern.finditer(text):
-            start, end = match.span()
-            if any(start < taken_end and end > taken_start for taken_start, taken_end in taken):
-                continue
-            value = match.group(0).strip().rstrip(".,;:)")
-            if not value:
-                continue
-            if pattern is PHONE_RE and len(re.sub(r"\D", "", value)) < PHONE_MIN_DIGITS:
-                continue
-            taken.append((start, end))
-            found.append((start, value))
-    found.sort(key=lambda item: item[0])
-
-    contacts: list[str] = []
-    seen: set[str] = set()
-    for _position, value in found:
-        key = re.sub(r"\D", "", value) if value.startswith(("+", "8")) and "@" not in value else value.lower()
-        if key in seen:
-            continue
-        seen.add(key)
-        contacts.append(value)
-        if len(contacts) >= MAX_CONTACTS:
-            break
-    return contacts
-
-
-def parse_report(text: str) -> ParsedReport | None:
-    """Первая строка — название бизнеса, контакты ищутся по всему тексту, остальное — заметка."""
-    raw = (text or "").strip()
-    if not raw:
-        return None
-    lines = [line.strip() for line in raw.splitlines() if line.strip()]
-    if not lines:
-        return None
-    first = LEADING_JUNK_RE.sub("", lines[0]).strip()
-    business_name = (first or lines[0]).strip()[:MAX_NAME]
-    if not business_name:
-        return None
-    rest = "\n".join(lines[1:]).strip()
-    return ParsedReport(
-        business_name=business_name,
-        contacts=extract_contacts(raw),
-        note=rest[:MAX_NOTE] if rest else None,
-    )
-
-
-def telegram_message_url(chat_id: int, message_id: int, thread_id: int | None = None) -> str:
-    """Ссылка на сообщение в супергруппе: t.me/c/<internal_id>/<message_id>."""
-    raw = str(chat_id)
-    if raw.startswith("-100"):
-        raw = raw[4:]
-    url = f"https://t.me/c/{raw}/{message_id}"
-    if thread_id:
-        url += f"?thread={thread_id}"
-    return url
+class AssignResult:
+    added: int = 0
+    duplicates: list[tuple[str, str]] = field(default_factory=list)
+    invalid: int = 0
 
 
 def is_admin_actor(user: User | None) -> bool:
     if user is None or user.is_blocked:
         return False
-    return user.role is Role.ADMIN or (user.telegram_id is not None and user.telegram_id in settings.admin_id_list)
+    return user.role is Role.ADMIN or (
+        user.telegram_id is not None and user.telegram_id in settings.admin_id_list
+    )
 
 
-def custom_reaction_key(custom_emoji_id: str) -> str:
-    return f"{CUSTOM_REACTION_PREFIX}{custom_emoji_id.strip()}"
-
-
-def reaction_key(*, emoji: str | None = None, custom_emoji_id: str | None = None) -> str | None:
-    """Ключ реакции: обычный эмодзи как есть, премиум-эмодзи — custom:<id>."""
-    if custom_emoji_id and custom_emoji_id.strip():
-        return custom_reaction_key(custom_emoji_id)
-    value = (emoji or "").strip()
-    return value or None
-
-
-def custom_emoji_id_of(reaction: str | None) -> str | None:
-    if reaction and reaction.startswith(CUSTOM_REACTION_PREFIX):
-        return reaction[len(CUSTOM_REACTION_PREFIX):]
+def normalize_phone(raw: str | None) -> str | None:
+    """Приводит номер к виду +7XXXXXXXXXX. Возвращает None, если номер невалиден."""
+    digits = re.sub(r"\D", "", raw or "")
+    if len(digits) == 11 and digits[0] in {"7", "8"}:
+        return f"+7{digits[1:]}"
+    if len(digits) == 10 and digits[0] == "9":
+        return f"+7{digits}"
     return None
 
 
-def reaction_status(reaction: str | None) -> LeadStatus | None:
-    if not reaction:
+def _clean(value: str, limit: int) -> str:
+    return re.sub(r"\s+", " ", value or "").strip().strip("«»\"'")[:limit]
+
+
+def _looks_like_phone(value: str) -> bool:
+    return bool(PHONE_FIELD_RE.match(value)) and normalize_phone(value) is not None
+
+
+def parse_base_contact_line(line: str) -> ParsedContact | None:
+    """Разбирает строку ``+7XXXXXXXXXX | Название | Адрес``."""
+    raw = (line or "").strip()
+    if not raw or raw.startswith("#"):
         return None
-    custom_id = custom_emoji_id_of(reaction)
-    if custom_id is not None:
-        if custom_id in settings.lead_success_custom_emoji_id_list:
-            return LeadStatus.SUCCESS
-        if custom_id in settings.lead_closed_custom_emoji_id_list:
-            return LeadStatus.CLOSED
-        if custom_id in settings.lead_active_custom_emoji_id_list:
-            return LeadStatus.ACTIVE
+    parts = [part.strip() for part in LINE_SPLIT_RE.split(raw) if part.strip()]
+    if not parts:
         return None
 
-    normalized = _norm_emoji(reaction)
-    if not normalized:
+    phone_index: int | None = None
+    phone: str | None = None
+    for index, part in enumerate(parts):
+        candidate = normalize_phone(part)
+        if candidate is not None and _looks_like_phone(part):
+            phone_index = index
+            phone = candidate
+            break
+    if phone is None or phone_index is None:
         return None
-    if settings.lead_custom_emojis_configured:
-        # Когда настроены премиум-реакции, обычные эмодзи ничего не меняют.
-        return None
-    success = {_norm_emoji(item) for item in settings.lead_success_reaction_list}
-    closed = {_norm_emoji(item) for item in settings.lead_closed_reaction_list}
-    if normalized in success:
-        return LeadStatus.SUCCESS
-    if normalized in closed:
-        return LeadStatus.CLOSED
-    return None
+
+    rest = [part for index, part in enumerate(parts) if index != phone_index]
+    name = _clean(rest[0], MAX_NAME) if rest else ""
+    address = _clean(rest[1], MAX_ADDRESS) if len(rest) > 1 else ""
+    return ParsedContact(
+        phone=phone,
+        business_name=name or "Без названия",
+        address=address or None,
+    )
 
 
-def derive_status(reactions: dict[str, str]) -> tuple[LeadStatus, str | None]:
-    """Статус лида по реакциям админов: успех важнее отказа, отказ важнее «активного»."""
-    closed_reaction: str | None = None
-    active_reaction: str | None = None
-    for reaction in reactions.values():
-        status = reaction_status(reaction)
-        if status is LeadStatus.SUCCESS:
-            return LeadStatus.SUCCESS, reaction
-        if status is LeadStatus.CLOSED and closed_reaction is None:
-            closed_reaction = reaction
-        if status is LeadStatus.ACTIVE and active_reaction is None:
-            active_reaction = reaction
-    if closed_reaction is not None:
-        return LeadStatus.CLOSED, closed_reaction
-    if active_reaction is not None:
-        return LeadStatus.ACTIVE, active_reaction
-    return LeadStatus.ACTIVE, None
+def parse_base_text(text: str) -> tuple[list[ParsedContact], int]:
+    """Разбирает пачку строк. Возвращает (контакты без дублей внутри текста, число ошибок)."""
+    parsed: list[ParsedContact] = []
+    seen: set[str] = set()
+    invalid = 0
+    for line in (text or "").splitlines():
+        if not line.strip():
+            continue
+        contact = parse_base_contact_line(line)
+        if contact is None:
+            invalid += 1
+            continue
+        if contact.phone in seen:
+            invalid += 1
+            continue
+        seen.add(contact.phone)
+        parsed.append(contact)
+        if len(parsed) >= settings.base_max_lines:
+            break
+    return parsed, invalid
 
 
-def pick_reaction(reactions: list[str]) -> str | None:
-    """Из нескольких реакций админа выбирает решающую: успех > отказ > активный."""
-    for target in (LeadStatus.SUCCESS, LeadStatus.CLOSED, LeadStatus.ACTIVE):
-        for reaction in reactions:
-            if reaction_status(reaction) is target:
-                return reaction
-    return None
-
-
-def lead_out(lead: Lead) -> LeadOut:
-    return LeadOut.model_validate(lead).model_copy(update={"status_label": lead.status.title})
-
-
-def _owner_label(owner: User | None) -> str:
-    if owner is None:
-        return ""
-    parts = [owner.first_name or "", owner.last_name or ""]
+def _display_name(user: User | None) -> str:
+    if user is None:
+        return "неизвестно"
+    parts = [user.first_name or "", user.last_name or ""]
     name = " ".join(part for part in parts if part).strip()
     if name:
         return name
-    if owner.username:
-        return f"@{owner.username}"
-    return f"ID {owner.telegram_id}" if owner.telegram_id else ""
+    if user.username:
+        return f"@{user.username}"
+    return f"ID {user.telegram_id}" if user.telegram_id else f"#{user.id}"
 
 
-def build_lead_status_text(lead: Lead, owner: User | None = None) -> str:
-    """Текст служебного сообщения бота под лидом в топике «Отчёты»."""
-    lines = [f"🏢 <b>{html.escape(lead.business_name)}</b>"]
-    if lead.contacts:
-        lines.append("📞 " + html.escape(" · ".join(lead.contacts[:4])))
-    owner_label = _owner_label(owner)
-    if owner_label:
-        lines.append(f"👤 Менеджер: {html.escape(owner_label)}")
-    lines.append("")
-    status_line = f"{STATUS_ICONS[lead.status]} Статус: <b>{lead.status.title}</b>"
-    if lead.status_reaction and custom_emoji_id_of(lead.status_reaction) is None:
-        status_line += f" · реакция {html.escape(lead.status_reaction)}"
-    lines.append(status_line)
-    if lead.status is LeadStatus.ACTIVE:
-        if settings.lead_custom_emojis_configured:
-            lines.append(
-                "<i>Статус задаёт премиум-реакция администратора на сообщение или карточку. "
-                "Снятие реакции вернёт «Активный».</i>"
-            )
-        else:
-            success = settings.lead_success_reaction_list
-            closed = settings.lead_closed_reaction_list
-            hint_success = success[0] if success else "🔥"
-            hint_closed = closed[0] if closed else "❌"
-            lines.append(
-                f"<i>Реакция админа на сообщение или карточку: {html.escape(hint_success)} — успех, "
-                f"{html.escape(hint_closed)} — закрыт. Снятие реакции вернёт «Активный».</i>"
-            )
-    return "\n".join(lines)
-
-
-async def create_lead_from_report(
+async def assign_contacts(
     session: AsyncSession,
     *,
-    chat_id: int,
-    thread_id: int | None,
-    message_id: int,
-    author: User,
-    text: str,
-) -> tuple[Lead | None, bool]:
-    """Создаёт лид из сообщения в топике «Отчёты». Возвращает (lead, created)."""
-    existing = await session.scalar(
-        select(Lead).where(
-            Lead.telegram_chat_id == chat_id,
-            Lead.telegram_message_id == message_id,
+    manager: User,
+    admin: User,
+    contacts: list[ParsedContact],
+) -> AssignResult:
+    """Добавляет номера в базу менеджера, отсекая дубликаты по всей системе."""
+    result = AssignResult()
+    if not contacts:
+        return result
+
+    phones = [item.phone for item in contacts]
+    existing = {
+        item.phone: item
+        for item in (
+            await session.scalars(
+                select(PhoneContact)
+                .options(selectinload(PhoneContact.owner))
+                .where(PhoneContact.phone.in_(phones))
+            )
+        ).all()
+    }
+    for item in contacts:
+        owner_contact = existing.get(item.phone)
+        if owner_contact is not None:
+            owner_name = _display_name(owner_contact.owner)
+            result.duplicates.append((item.phone, owner_name))
+            continue
+        session.add(
+            PhoneContact(
+                owner_id=manager.id,
+                assigned_by_id=admin.id,
+                phone=item.phone,
+                business_name=item.business_name,
+                address=item.address,
+            )
         )
+        result.added += 1
+
+    if result.added:
+        try:
+            await session.flush()
+        except IntegrityError:
+            await session.rollback()
+            raise
+        await log_activity(
+            session,
+            admin.id,
+            ActionType.BASE_ASSIGNED,
+            {
+                "manager_id": manager.id,
+                "manager": _display_name(manager),
+                "added": result.added,
+                "duplicates": len(result.duplicates),
+                "invalid": result.invalid,
+            },
+        )
+        logger.info("Админ %s выдал %s номеров менеджеру %s", admin.id, result.added, manager.id)
+    return result
+
+
+async def remove_contact(session: AsyncSession, contact: PhoneContact) -> None:
+    await session.delete(contact)
+
+
+async def list_contacts(
+    session: AsyncSession,
+    *,
+    owner_id: int,
+    page: int = 1,
+    page_size: int = 20,
+) -> PhoneContactListOut:
+    filters = [PhoneContact.owner_id == owner_id]
+    total = int(await session.scalar(select(func.count(PhoneContact.id)).where(*filters)) or 0)
+    stmt = (
+        select(PhoneContact)
+        .where(*filters)
+        .order_by(PhoneContact.created_at.asc(), PhoneContact.id.asc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
     )
-    if existing is not None:
-        return existing, False
-    parsed = parse_report(text)
-    if parsed is None:
-        return None, False
+    contacts = (await session.scalars(stmt)).all()
+    pages = max(1, (total + page_size - 1) // page_size)
+    return PhoneContactListOut(
+        items=[PhoneContactOut.model_validate(item) for item in contacts],
+        total=total,
+        page=page,
+        page_size=page_size,
+        pages=pages,
+    )
+
+
+async def count_contacts(session: AsyncSession, owner_id: int) -> int:
+    return int(
+        await session.scalar(
+            select(func.count(PhoneContact.id)).where(PhoneContact.owner_id == owner_id)
+        )
+        or 0
+    )
+
+
+def lead_out(lead: Lead) -> LeadOut:
+    owner = lead.__dict__.get("owner")
+    return LeadOut(
+        id=lead.id,
+        business_name=lead.business_name,
+        phone=lead.phone,
+        address=lead.address,
+        contact_person=lead.contact_person,
+        note=lead.note,
+        result=lead.result,
+        result_label=lead.result.title,
+        messenger=lead.messenger,
+        messenger_label=lead.messenger.title if lead.messenger else None,
+        messenger_contact=lead.messenger_contact,
+        status=lead.status,
+        status_label=lead.status.title,
+        status_changed_at=lead.status_changed_at,
+        created_at=lead.created_at,
+        owner=UserBrief.model_validate(owner) if owner is not None else None,
+    )
+
+
+async def submit_call_result(
+    session: AsyncSession,
+    *,
+    contact: PhoneContact,
+    owner: User,
+    payload: CallResultIn,
+) -> Lead:
+    """Сохраняет итог звонка: убирает номер из базы и создаёт лид на проверку."""
+    result = payload.result
+    phone = normalize_phone(payload.phone) if payload.phone else contact.phone
+    if result is CallResult.DEMO:
+        phone = phone or contact.phone
+    else:
+        phone = contact.phone
+
+    business_name = _clean(payload.business_name or contact.business_name, MAX_NAME) or contact.business_name
+    note = (payload.note or "").strip()[:MAX_NOTE] or None
+    contact_person = _clean(payload.contact_person or "", MAX_NAME) or None
+    messenger_contact = (payload.messenger_contact or "").strip()[:MAX_NAME] or None
 
     lead = Lead(
-        owner_id=author.id,
-        business_name=parsed.business_name,
-        contacts=parsed.contacts,
-        note=parsed.note,
-        status=LeadStatus.ACTIVE,
-        admin_reactions={},
-        telegram_chat_id=chat_id,
-        telegram_thread_id=thread_id,
-        telegram_message_id=message_id,
-        message_url=telegram_message_url(chat_id, message_id, thread_id),
+        owner_id=owner.id,
+        business_name=business_name,
+        phone=phone,
+        address=contact.address,
+        contact_person=contact_person,
+        note=note,
+        result=result,
+        messenger=payload.messenger if result is CallResult.DEMO else None,
+        messenger_contact=messenger_contact if result is CallResult.DEMO else None,
+        status=LeadStatus.REVIEW,
     )
     session.add(lead)
+    await session.delete(contact)
     await session.flush()
     await log_activity(
         session,
-        author.id,
+        owner.id,
         ActionType.LEAD_CREATED,
         {
             "lead_id": lead.id,
             "business_name": lead.business_name,
-            "chat_id": chat_id,
-            "message_id": message_id,
+            "phone": lead.phone,
+            "result": result.value,
         },
     )
-    logger.info("Лид #%s «%s» создан для %s", lead.id, lead.business_name, author.id)
-    return lead, True
-
-
-async def apply_admin_reaction(
-    session: AsyncSession,
-    *,
-    lead: Lead,
-    admin: User,
-    reactions: list[str],
-) -> bool:
-    """Учитывает реакции админа на сообщение лида. Возвращает True, если статус изменился."""
-    key = str(admin.telegram_id) if admin.telegram_id is not None else f"id:{admin.id}"
-    current = pick_reaction(reactions)
-
-    stored = dict(lead.admin_reactions or {})
-    if current is None:
-        stored.pop(key, None)
-    else:
-        stored[key] = current
-    lead.admin_reactions = stored
-
-    previous = lead.status
-    new_status, deciding = derive_status(stored)
-    if new_status is previous:
-        lead.status_reaction = deciding
-        return False
-
-    lead.status = new_status
-    lead.status_reaction = deciding
-    lead.status_changed_at = utcnow()
-    lead.status_changed_by_id = admin.id
-    await session.flush()
-    await log_activity(
-        session,
-        lead.owner_id,
-        ActionType.LEAD_STATUS_CHANGED,
-        {
-            "lead_id": lead.id,
-            "business_name": lead.business_name,
-            "from": previous.value,
-            "to": new_status.value,
-            "reaction": deciding,
-            "admin_id": admin.id,
-            "admin_telegram_id": admin.telegram_id,
-        },
+    logger.info(
+        "Лид #%s «%s» создан после звонка (%s), менеджер %s",
+        lead.id,
+        lead.business_name,
+        result.value,
+        owner.id,
     )
-    logger.info("Статус лида #%s: %s -> %s (%s)", lead.id, previous.value, new_status.value, deciding)
-    return True
+    return lead
 
 
 async def list_leads(
@@ -349,18 +341,23 @@ async def list_leads(
     *,
     owner_id: int | None,
     status_filter: LeadStatus | None = None,
+    manager_view: bool = False,
     page: int = 1,
     page_size: int = 20,
 ) -> LeadListOut:
     base_filters = []
     if owner_id is not None:
         base_filters.append(Lead.owner_id == owner_id)
+    if manager_view:
+        base_filters.append(Lead.status.in_(MANAGER_VISIBLE_STATUSES))
 
+    count_filters = list(base_filters)
     count_rows = await session.execute(
-        select(Lead.status, func.count(Lead.id)).where(*base_filters).group_by(Lead.status)
+        select(Lead.status, func.count(Lead.id)).where(*count_filters).group_by(Lead.status)
     )
     counts_map = {status: int(count) for status, count in count_rows}
     counts = LeadCounts(
+        review=counts_map.get(LeadStatus.REVIEW, 0),
         active=counts_map.get(LeadStatus.ACTIVE, 0),
         success=counts_map.get(LeadStatus.SUCCESS, 0),
         closed=counts_map.get(LeadStatus.CLOSED, 0),
@@ -368,7 +365,10 @@ async def list_leads(
 
     filters = list(base_filters)
     if status_filter is not None:
-        filters.append(Lead.status == status_filter)
+        if manager_view and status_filter not in MANAGER_VISIBLE_STATUSES:
+            filters.append(Lead.id.is_(None))
+        else:
+            filters.append(Lead.status == status_filter)
 
     total = int(await session.scalar(select(func.count(Lead.id)).where(*filters)) or 0)
     stmt = (
@@ -389,3 +389,108 @@ async def list_leads(
         pages=pages,
         counts=counts,
     )
+
+
+async def set_lead_status(
+    session: AsyncSession,
+    *,
+    lead: Lead,
+    admin: User,
+    status: LeadStatus,
+) -> bool:
+    """Админ вручную ставит статус лида. Возвращает True, если статус изменился."""
+    if status is LeadStatus.REVIEW:
+        raise ValueError("Нельзя вернуть лид в «На проверке»")
+    if lead.status is status:
+        return False
+
+    previous = lead.status
+    lead.status = status
+    lead.status_changed_at = utcnow()
+    lead.status_changed_by_id = admin.id
+    await session.flush()
+    await log_activity(
+        session,
+        lead.owner_id,
+        ActionType.LEAD_STATUS_CHANGED,
+        {
+            "lead_id": lead.id,
+            "business_name": lead.business_name,
+            "from": previous.value,
+            "to": status.value,
+            "admin_id": admin.id,
+        },
+    )
+
+    if status is not LeadStatus.CLOSED:
+        owner = lead.owner
+        if owner is not None and owner.telegram_id is not None:
+            await notify_user(
+                owner.telegram_id,
+                build_status_message(lead, status),
+            )
+    logger.info(
+        "Статус лида #%s: %s -> %s (админ %s)", lead.id, previous.value, status.value, admin.id
+    )
+    return True
+
+
+def build_status_message(lead: Lead, status: LeadStatus) -> str:
+    icon = STATUS_ICONS.get(status, "•")
+    lines = [
+        f"{icon} <b>Статус лида обновлён</b>",
+        "",
+        f"🏢 {html.escape(lead.business_name)}",
+        f"📞 {html.escape(lead.phone)}",
+        f"Статус: <b>{html.escape(status.title)}</b>",
+    ]
+    return "\n".join(lines)
+
+
+async def managers_for_send(session: AsyncSession) -> list[User]:
+    """Активные менеджеры для клавиатуры /send."""
+    stmt = (
+        select(User)
+        .where(User.role == Role.MANAGER, User.is_blocked.is_(False))
+        .order_by(User.first_name.asc().nullslast(), User.username.asc().nullslast(), User.id.asc())
+    )
+    return list((await session.scalars(stmt)).all())
+
+
+async def get_send_session(session: AsyncSession, admin_id: int) -> SendSession | None:
+    stmt = (
+        select(SendSession)
+        .options(selectinload(SendSession.manager))
+        .where(SendSession.admin_id == admin_id)
+    )
+    return await session.scalar(stmt)
+
+
+async def set_send_session(session: AsyncSession, *, admin: User, manager: User) -> SendSession:
+    current = await get_send_session(session, admin.id)
+    if current is None:
+        current = SendSession(admin_id=admin.id, manager_id=manager.id)
+        session.add(current)
+    else:
+        current.manager_id = manager.id
+    current.updated_at = utcnow()
+    await session.flush()
+    await log_activity(
+        session,
+        admin.id,
+        ActionType.SEND_SESSION_STARTED,
+        {"manager_id": manager.id, "manager": _display_name(manager)},
+    )
+    return current
+
+
+async def clear_send_session(session: AsyncSession, admin_id: int) -> bool:
+    current = await get_send_session(session, admin_id)
+    if current is None:
+        return False
+    await session.delete(current)
+    return True
+
+
+def manager_display(user: User | None) -> str:
+    return _display_name(user)

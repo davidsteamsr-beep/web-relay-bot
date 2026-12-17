@@ -1,12 +1,12 @@
 import { motion } from "framer-motion";
 import {
-  ArrowUpRight,
-  AtSign,
-  Globe,
   Handshake,
   Inbox,
-  Mail,
+  MapPin,
+  MessageCircle,
   Phone,
+  PhoneMissed,
+  UserRound,
   XCircle,
   type LucideIcon,
 } from "lucide-react";
@@ -23,10 +23,9 @@ import {
 } from "../../components/ui";
 import { api, extractErrorMessage } from "../../lib/api";
 import { cn } from "../../lib/cn";
-import { displayName, formatDate, relativeTime } from "../../lib/format";
-import { openExternalLink, openTelegramLink } from "../../lib/telegram";
-import type { Lead, LeadCounts, LeadStatus } from "../../lib/types";
-import { useAuth } from "../../store/AuthContext";
+import { displayName, formatDate, formatPhone, relativeTime } from "../../lib/format";
+import { haptic, openExternalLink } from "../../lib/telegram";
+import type { CallResult, Lead, LeadCounts, LeadStatus } from "../../lib/types";
 
 const PAGE_SIZE = 20;
 
@@ -34,40 +33,53 @@ type LeadBadgeTone = "warn" | "success" | "danger";
 
 const STATUS_META: Record<
   LeadStatus,
-  {
-    label: string;
-    tone: LeadBadgeTone;
-    emptyTitle: string;
-    emptyDescription: string;
-    emptyIcon: LucideIcon;
-    monogramClass: string;
-  }
+  { label: string; tone: LeadBadgeTone; emptyTitle: string; emptyDescription: string; icon: LucideIcon }
 > = {
+  REVIEW: {
+    label: "На проверке",
+    tone: "warn",
+    emptyTitle: "Проверять нечего",
+    emptyDescription: "Новые результаты звонков появляются здесь до решения администратора.",
+    icon: Inbox,
+  },
   ACTIVE: {
     label: "Активные",
     tone: "warn",
     emptyTitle: "Активных лидов нет",
-    emptyDescription:
-      "Опубликуйте бизнес в топике «Отчёты» — бот сам создаст карточку и добавит её сюда.",
-    emptyIcon: Inbox,
-    monogramClass:
-      "bg-[linear-gradient(180deg,rgba(255,255,255,0.16),rgba(255,255,255,0.04))] text-white ring-1 ring-white/[0.1]",
+    emptyDescription: "Администратор поставит статус после проверки звонка — лид появится здесь.",
+    icon: Inbox,
   },
   CLOSED: {
     label: "Закрытые",
     tone: "danger",
     emptyTitle: "Закрытых лидов нет",
-    emptyDescription: "Лид попадёт сюда, когда администратор поставит на сообщение реакцию отказа.",
-    emptyIcon: XCircle,
-    monogramClass: "bg-white/[0.04] text-chrome-500 ring-1 ring-white/[0.06]",
+    emptyDescription: "Сюда попадут лиды, которые администратор закрыл.",
+    icon: XCircle,
   },
   SUCCESS: {
     label: "Успешные",
     tone: "success",
     emptyTitle: "Успешных лидов пока нет",
-    emptyDescription: "Администратор отметит успех реакцией на сообщение — лид переедет в эту категорию.",
-    emptyIcon: Handshake,
-    monogramClass: "bg-[#30d158]/12 text-[#30d158] ring-1 ring-[#30d158]/20",
+    emptyDescription: "Успешная сделка переедет в эту категорию после статуса администратора.",
+    icon: Handshake,
+  },
+};
+
+const RESULT_META: Record<CallResult, { label: string; icon: LucideIcon; tone: string }> = {
+  NO_ANSWER: {
+    label: "Не ответил",
+    icon: PhoneMissed,
+    tone: "bg-[#ffd60a]/12 text-[#ffd60a]",
+  },
+  REFUSED: {
+    label: "Отказался",
+    icon: XCircle,
+    tone: "bg-[#ff453a]/12 text-[#ff6961]",
+  },
+  DEMO: {
+    label: "Демо",
+    icon: Handshake,
+    tone: "bg-[#30d158]/12 text-[#30d158]",
   },
 };
 
@@ -76,161 +88,145 @@ const STATUS_ORDER: LeadStatus[] = ["ACTIVE", "CLOSED", "SUCCESS"];
 function countFor(counts: LeadCounts, status: LeadStatus): number {
   if (status === "ACTIVE") return counts.active;
   if (status === "CLOSED") return counts.closed;
-  return counts.success;
-}
-
-type ContactKind = "url" | "username" | "email" | "phone";
-
-const CONTACT_ICONS: Record<ContactKind, LucideIcon> = {
-  url: Globe,
-  username: AtSign,
-  email: Mail,
-  phone: Phone,
-};
-
-function contactKind(contact: string): ContactKind {
-  if (contact.startsWith("@")) return "username";
-  if (contact.includes("@")) return "email";
-  if (/^(https?:\/\/|www\.|t\.me\/|telegram\.me\/)/i.test(contact)) return "url";
-  return "phone";
-}
-
-function openContact(contact: string, kind: ContactKind): void {
-  if (kind === "username") {
-    openTelegramLink(`https://t.me/${contact.slice(1)}`);
-    return;
-  }
-  if (kind === "url") {
-    const raw = contact.startsWith("www.") ? `https://${contact}` : contact;
-    const url = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
-    if (/^https?:\/\/(t\.me|telegram\.me)\//i.test(url)) {
-      openTelegramLink(url);
-      return;
-    }
-    openExternalLink(url);
-    return;
-  }
-  if (kind === "email") {
-    openExternalLink(`mailto:${contact}`);
-    return;
-  }
-  openExternalLink(`tel:${contact.replace(/[^\d+]/g, "")}`);
+  if (status === "SUCCESS") return counts.success;
+  return counts.review;
 }
 
 function monogramFor(name: string): string {
   const words = name.replace(/[«»"'()]/g, " ").split(/\s+/).filter(Boolean);
-  const letters = words.slice(0, 2).map((word) => Array.from(word)[0] ?? "").join("");
+  const letters = words
+    .slice(0, 2)
+    .map((word) => Array.from(word)[0] ?? "")
+    .join("");
   return (letters || name.slice(0, 1) || "Л").toUpperCase();
 }
 
-function LeadCard({
-  lead,
-  index,
-  showOwner,
-}: {
-  lead: Lead;
-  index: number;
-  showOwner: boolean;
-}) {
+function LeadCard({ lead, index }: { lead: Lead; index: number }) {
   const meta = STATUS_META[lead.status];
-  const ownerName = showOwner && lead.owner ? displayName(lead.owner) : null;
-  const messageUrl = lead.message_url;
+  const result = RESULT_META[lead.result];
+  const ResultIcon = result.icon;
 
   return (
     <motion.article
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, delay: Math.min(index, 6) * 0.04, ease: [0.22, 1, 0.36, 1] }}
-      className="liquid-card overflow-hidden"
+      className="liquid-card overflow-hidden p-4"
     >
-      <div className="p-4">
-        <div className="flex items-start gap-3">
-          <div
-            className={cn(
-              "flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] text-[15px] font-semibold tracking-[-0.02em]",
-              meta.monogramClass,
-            )}
-          >
-            {monogramFor(lead.business_name)}
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-start justify-between gap-2.5">
-              <h2 className="line-clamp-2 min-w-0 text-[16.5px] font-semibold leading-[1.25] tracking-[-0.025em] text-white">
-                {lead.business_name}
-              </h2>
-              <Badge tone={meta.tone} dot className="mt-0.5 shrink-0">
-                {lead.status_label || meta.label}
-              </Badge>
-            </div>
-            <p className="mt-1 truncate text-[12px] text-chrome-500">
-              {formatDate(lead.created_at)}
-              {ownerName ? <span> · {ownerName}</span> : null}
-            </p>
-          </div>
+      <div className="flex items-start gap-3">
+        <div
+          className={cn(
+            "flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] text-[15px] font-semibold tracking-[-0.02em]",
+            lead.status === "SUCCESS"
+              ? "bg-[#30d158]/12 text-[#30d158] ring-1 ring-[#30d158]/20"
+              : lead.status === "CLOSED"
+                ? "bg-white/[0.04] text-chrome-500 ring-1 ring-white/[0.06]"
+                : "bg-[linear-gradient(180deg,rgba(255,255,255,0.16),rgba(255,255,255,0.04))] text-white ring-1 ring-white/[0.1]",
+          )}
+        >
+          {monogramFor(lead.business_name)}
         </div>
-
-        {lead.contacts.length > 0 ? (
-          <div className="mt-3.5 flex flex-wrap gap-1.5">
-            {lead.contacts.map((contact) => {
-              const kind = contactKind(contact);
-              const Icon = CONTACT_ICONS[kind];
-              return (
-                <button
-                  key={contact}
-                  type="button"
-                  title={contact}
-                  onClick={() => openContact(contact, kind)}
-                  className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-white/[0.05] px-2.5 py-1.5 text-[12.5px] font-medium text-chrome-200 transition hover:bg-white/[0.09] active:scale-[0.97]"
-                >
-                  <Icon className="h-3.5 w-3.5 shrink-0 text-chrome-500" strokeWidth={2} />
-                  <span className="truncate">{contact}</span>
-                </button>
-              );
-            })}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-2.5">
+            <h2 className="line-clamp-2 min-w-0 text-[16.5px] font-semibold leading-[1.25] tracking-[-0.025em] text-white">
+              {lead.business_name}
+            </h2>
+            <Badge tone={meta.tone} dot className="mt-0.5 shrink-0">
+              {lead.status_label || meta.label}
+            </Badge>
           </div>
-        ) : null}
-
-        {lead.note ? (
-          <p className="mt-3 line-clamp-4 whitespace-pre-line text-[13px] leading-relaxed text-chrome-400">
-            {lead.note}
+          <p className="mt-1 truncate text-[12px] text-chrome-500">
+            {formatDate(lead.created_at)}
+            {lead.owner ? <span> · {displayName(lead.owner)}</span> : null}
           </p>
-        ) : null}
-
-        <div className="hairline-dotted mt-3.5" />
-
-        <div className="mt-3 flex items-center justify-between gap-3">
-          <span className="truncate text-[11.5px] text-chrome-600">
-            {lead.status_changed_at
-              ? `Статус обновлён ${relativeTime(lead.status_changed_at)}`
-              : `Создан ${relativeTime(lead.created_at)}`}
-          </span>
-          {messageUrl ? (
-            <button
-              type="button"
-              onClick={() => openTelegramLink(messageUrl)}
-              className="flex shrink-0 items-center gap-0.5 text-[12.5px] font-medium text-chrome-300 transition active:text-white"
-            >
-              Сообщение
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </button>
-          ) : null}
         </div>
       </div>
+
+      <div className="mt-3.5">
+        <button
+          type="button"
+          onClick={() => {
+            haptic("light");
+            openExternalLink(`tel:${lead.phone.replace(/[^\d+]/g, "")}`);
+          }}
+          className="flex w-full items-center gap-2 rounded-xl bg-white/[0.05] px-3 py-2.5 text-left transition active:bg-white/[0.09]"
+        >
+          <Phone className="h-4 w-4 shrink-0 text-chrome-500" strokeWidth={2} />
+          <span className="text-[16px] font-semibold tracking-[-0.02em] tabular-nums text-white">
+            {formatPhone(lead.phone)}
+          </span>
+        </button>
+      </div>
+
+      <div className="mt-2.5 flex items-start gap-2">
+        <span
+          className={cn(
+            "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-semibold",
+            result.tone,
+          )}
+        >
+          <ResultIcon className="h-3.5 w-3.5" strokeWidth={2} />
+          {lead.result_label || result.label}
+        </span>
+        {lead.address ? (
+          <p className="flex min-w-0 flex-1 items-start gap-1.5 text-[12.5px] leading-snug text-chrome-500">
+            <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+            <span className="line-clamp-2">{lead.address}</span>
+          </p>
+        ) : null}
+      </div>
+
+      {lead.result === "DEMO" ? (
+        <div className="mt-3 space-y-1.5 rounded-xl bg-[#1c1c1e] px-3 py-2.5">
+          {lead.contact_person ? (
+            <p className="flex items-center gap-2 text-[12.5px] text-chrome-300">
+              <UserRound className="h-3.5 w-3.5 shrink-0 text-chrome-500" strokeWidth={2} />
+              <span className="truncate">{lead.contact_person}</span>
+            </p>
+          ) : null}
+          {lead.messenger_label ? (
+            <p className="flex items-center gap-2 text-[12.5px] text-chrome-300">
+              <MessageCircle className="h-3.5 w-3.5 shrink-0 text-chrome-500" strokeWidth={2} />
+              <span className="truncate">
+                {lead.messenger_label}
+                {lead.messenger_contact ? ` · ${lead.messenger_contact}` : ""}
+              </span>
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {lead.note ? (
+        <p className="mt-3 line-clamp-3 whitespace-pre-line text-[13px] leading-relaxed text-chrome-400">
+          {lead.note}
+        </p>
+      ) : null}
+
+      <div className="hairline-dotted mt-3.5" />
+      <p className="mt-2.5 truncate text-[11.5px] text-chrome-600">
+        {lead.status_changed_at
+          ? `Статус обновлён ${relativeTime(lead.status_changed_at)}`
+          : `Создан ${relativeTime(lead.created_at)}`}
+      </p>
     </motion.article>
   );
 }
 
 export function ManagerLeads() {
-  const { user } = useAuth();
-  const showOwner = user?.role === "ADMIN";
   const [searchParams, setSearchParams] = useSearchParams();
   const rawStatus = searchParams.get("status");
-  const status: LeadStatus = rawStatus === "CLOSED" || rawStatus === "SUCCESS" ? rawStatus : "ACTIVE";
+  const status: LeadStatus =
+    rawStatus === "CLOSED" || rawStatus === "SUCCESS" ? rawStatus : "ACTIVE";
   const setStatus = (next: LeadStatus) => {
     setSearchParams(next === "ACTIVE" ? {} : { status: next }, { replace: true });
   };
   const [items, setItems] = useState<Lead[]>([]);
-  const [counts, setCounts] = useState<LeadCounts>({ active: 0, closed: 0, success: 0 });
+  const [counts, setCounts] = useState<LeadCounts>({
+    review: 0,
+    active: 0,
+    closed: 0,
+    success: 0,
+  });
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -287,10 +283,7 @@ export function ManagerLeads() {
 
   return (
     <div>
-      <PageHeader
-        title="Мои лиды"
-        subtitle={showOwner ? "Бизнесы менеджеров из топика «Отчёты»" : "Бизнесы из топика «Отчёты»"}
-      />
+      <PageHeader title="Мои лиды" subtitle="Звонки, которые проверил администратор" />
 
       <Segmented
         options={STATUS_ORDER.map((value) => ({
@@ -303,8 +296,7 @@ export function ManagerLeads() {
       />
 
       <p className="mt-3 px-1 text-[12px] leading-snug text-chrome-500">
-        Статус ставят администраторы реакциями на сообщение в Telegram — в Mini App он обновится
-        автоматически. Без реакции лид остаётся активным.
+        Лид появляется здесь после того, как администратор поставит статус.
       </p>
 
       <div className="mt-4 space-y-2.5">
@@ -314,14 +306,14 @@ export function ManagerLeads() {
           <ErrorState message={error} onRetry={() => setReload((value) => value + 1)} />
         ) : items.length === 0 ? (
           <EmptyState
-            icon={meta.emptyIcon}
+            icon={meta.icon}
             title={meta.emptyTitle}
             description={meta.emptyDescription}
           />
         ) : (
           <>
             {items.map((lead, index) => (
-              <LeadCard key={lead.id} lead={lead} index={index} showOwner={showOwner} />
+              <LeadCard key={lead.id} lead={lead} index={index} />
             ))}
             {error ? (
               <p className="px-2 py-1 text-center text-[12px] text-[#ff6961]">{error}</p>

@@ -1,28 +1,71 @@
-"""Схемы лидов из топика «Отчёты»."""
+"""Схемы базы номеров и лидов после звонков."""
 
 from __future__ import annotations
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
-from app.db.enums import LeadStatus
+from app.db.enums import CallResult, LeadStatus, Messenger
 from app.schemas.common import ORMModel, UserBrief, UtcDateTime
+
+
+class PhoneContactOut(ORMModel):
+    id: int
+    phone: str
+    business_name: str
+    address: str | None = None
+    created_at: UtcDateTime
+
+
+class PhoneContactListOut(BaseModel):
+    items: list[PhoneContactOut] = Field(default_factory=list)
+    total: int = 0
+    page: int = 1
+    page_size: int = 20
+    pages: int = 1
+
+
+class CallResultIn(BaseModel):
+    result: CallResult
+    business_name: str | None = Field(default=None, max_length=160)
+    phone: str | None = Field(default=None, max_length=24)
+    note: str | None = Field(default=None, max_length=1500)
+    contact_person: str | None = Field(default=None, max_length=160)
+    messenger: Messenger | None = None
+    messenger_contact: str | None = Field(default=None, max_length=160)
+
+    @model_validator(mode="after")
+    def _demo_requires_contact(self) -> "CallResultIn":
+        if self.result is CallResult.DEMO:
+            if not (self.phone or "").strip():
+                raise ValueError("Укажите телефон, по которому найти бизнес")
+            if self.messenger is None:
+                raise ValueError("Выберите мессенджер")
+            if not (self.messenger_contact or "").strip():
+                raise ValueError("Укажите контакт в мессенджере")
+        return self
 
 
 class LeadOut(ORMModel):
     id: int
     business_name: str
-    contacts: list[str] = Field(default_factory=list)
+    phone: str
+    address: str | None = None
+    contact_person: str | None = None
     note: str | None = None
+    result: CallResult
+    result_label: str = ""
+    messenger: Messenger | None = None
+    messenger_label: str | None = None
+    messenger_contact: str | None = None
     status: LeadStatus
     status_label: str = ""
-    status_reaction: str | None = None
     status_changed_at: UtcDateTime | None = None
     created_at: UtcDateTime
-    message_url: str | None = None
     owner: UserBrief | None = None
 
 
 class LeadCounts(BaseModel):
+    review: int = 0
     active: int = 0
     success: int = 0
     closed: int = 0
@@ -35,3 +78,7 @@ class LeadListOut(BaseModel):
     page_size: int = 20
     pages: int = 1
     counts: LeadCounts = Field(default_factory=LeadCounts)
+
+
+class LeadStatusUpdate(BaseModel):
+    status: LeadStatus

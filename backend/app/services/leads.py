@@ -13,6 +13,7 @@ import html
 import logging
 import re
 from dataclasses import dataclass, field
+from decimal import Decimal
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -44,6 +45,8 @@ MAX_NOTE = 1500
 MAX_PHONE = 24
 
 MANAGER_VISIBLE_STATUSES = (LeadStatus.ACTIVE, LeadStatus.CLOSED, LeadStatus.SUCCESS)
+COMMISSION_PERCENT = Decimal("25")
+MAX_DEAL_COMMENT = 1000
 STATUS_ICONS: dict[LeadStatus, str] = {
     LeadStatus.REVIEW: "🕓",
     LeadStatus.ACTIVE: "🟡",
@@ -260,6 +263,12 @@ async def count_contacts(session: AsyncSession, owner_id: int) -> int:
 
 def lead_out(lead: Lead) -> LeadOut:
     owner = lead.__dict__.get("owner")
+    deal_amount = lead.deal_amount
+    commission = (
+        (deal_amount * COMMISSION_PERCENT / Decimal(100)).quantize(Decimal("0.01"))
+        if deal_amount is not None
+        else None
+    )
     return LeadOut(
         id=lead.id,
         business_name=lead.business_name,
@@ -274,6 +283,10 @@ def lead_out(lead: Lead) -> LeadOut:
         messenger_contact=lead.messenger_contact,
         status=lead.status,
         status_label=lead.status.title,
+        deal_amount=float(deal_amount) if deal_amount is not None else None,
+        deal_comment=lead.deal_comment,
+        commission_amount=float(commission) if commission is not None else None,
+        commission_percent=float(COMMISSION_PERCENT),
         status_changed_at=lead.status_changed_at,
         created_at=lead.created_at,
         owner=UserBrief.model_validate(owner) if owner is not None else None,
@@ -397,18 +410,45 @@ async def set_lead_status(
     lead: Lead,
     admin: User,
     status: LeadStatus,
+    deal_amount: Decimal | None = None,
+    deal_comment: str | None = None,
 ) -> bool:
-    """Админ вручную ставит статус лида. Возвращает True, если статус изменился."""
+    """Админ вручную ставит статус лида. Возвращает True, если что-то изменилось.
+
+    Для статуса «Успешный» обязательна сумма заказа: с неё менеджеру считается
+    комиссия 25%. Комментарий к сделке необязателен.
+    """
     if status is LeadStatus.REVIEW:
         raise ValueError("Нельзя вернуть лид в «На проверке»")
-    if lead.status is status:
+
+    amount: Decimal | None = None
+    if status is LeadStatus.SUCCESS:
+        amount = deal_amount if deal_amount is not None else lead.deal_amount
+        if amount is None or amount <= 0:
+            raise ValueError("Укажите сумму заказа для успешного лида")
+        amount = amount.quantize(Decimal("0.01"))
+
+    comment = lead.deal_comment
+    if status is LeadStatus.SUCCESS and deal_comment is not None:
+        comment = deal_comment.strip()[:MAX_DEAL_COMMENT] or None
+
+    status_changed = lead.status is not status
+    amounts_changed = amount is not None and amount != lead.deal_amount
+    comment_changed = status is LeadStatus.SUCCESS and comment != lead.deal_comment
+
+    if not status_changed and not amounts_changed and not comment_changed:
         return False
 
     previous = lead.status
+    previous_amount = lead.deal_amount
     lead.status = status
+    if amount is not None:
+        lead.deal_amount = amount
+    lead.deal_comment = comment
     lead.status_changed_at = utcnow()
     lead.status_changed_by_id = admin.id
     await session.flush()
+
     await log_activity(
         session,
         lead.owner_id,
@@ -418,6 +458,7 @@ async def set_lead_status(
             "business_name": lead.business_name,
             "from": previous.value,
             "to": status.value,
+            "deal_amount": float(lead.deal_amount) if lead.deal_amount is not None else None,
             "admin_id": admin.id,
         },
     )
@@ -427,15 +468,21 @@ async def set_lead_status(
         if owner is not None and owner.telegram_id is not None:
             await notify_user(
                 owner.telegram_id,
-                build_status_message(lead, status),
+                build_status_message(lead, status, amount_updated=not status_changed),
             )
     logger.info(
-        "Статус лида #%s: %s -> %s (админ %s)", lead.id, previous.value, status.value, admin.id
+        "Статус лида #%s: %s -> %s, сумма %s -> %s (админ %s)",
+        lead.id,
+        previous.value,
+        status.value,
+        previous_amount,
+        lead.deal_amount,
+        admin.id,
     )
     return True
 
 
-def build_status_message(lead: Lead, status: LeadStatus) -> str:
+def build_status_message(lead: Lead, status: LeadStatus, *, amount_updated: bool = False) -> str:
     icon = STATUS_ICONS.get(status, "•")
     lines = [
         f"{icon} <b>Статус лида обновлён</b>",
@@ -444,7 +491,24 @@ def build_status_message(lead: Lead, status: LeadStatus) -> str:
         f"📞 {html.escape(lead.phone)}",
         f"Статус: <b>{html.escape(status.title)}</b>",
     ]
+    if lead.deal_amount is not None and status is LeadStatus.SUCCESS:
+        commission = (lead.deal_amount * COMMISSION_PERCENT / Decimal(100)).quantize(Decimal("0.01"))
+        lines.append(f"💰 Бизнес заплатил: <b>{_money(lead.deal_amount)}</b>")
+        lines.append(
+            f"🎁 Ваша комиссия ({int(COMMISSION_PERCENT)}%): <b>{_money(commission)}</b>"
+        )
+        if lead.deal_comment:
+            lines.append(f"💬 {html.escape(lead.deal_comment)}")
+    if amount_updated:
+        lines.append("Сумма сделки обновлена.")
     return "\n".join(lines)
+
+
+def _money(value: Decimal) -> str:
+    formatted = f"{value:,.2f}".replace(",", " ").replace(".", ",")
+    if formatted.endswith(",00"):
+        formatted = formatted[:-3]
+    return f"{formatted} ₽"
 
 
 async def managers_for_send(session: AsyncSession) -> list[User]:

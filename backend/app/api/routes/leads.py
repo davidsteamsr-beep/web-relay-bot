@@ -63,7 +63,14 @@ async def update_lead_status(
     if lead is None:
         raise HTTPException(status_code=404, detail="Лид не найден")
     try:
-        await set_lead_status(session, lead=lead, admin=user, status=payload.status)
+        await set_lead_status(
+            session,
+            lead=lead,
+            admin=user,
+            status=payload.status,
+            deal_amount=payload.deal_amount,
+            deal_comment=payload.deal_comment,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     await session.commit()

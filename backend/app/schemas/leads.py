@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 from pydantic import BaseModel, Field, model_validator
 
 from app.db.enums import CallResult, LeadStatus, Messenger
@@ -59,6 +61,10 @@ class LeadOut(ORMModel):
     messenger_contact: str | None = None
     status: LeadStatus
     status_label: str = ""
+    deal_amount: float | None = None
+    deal_comment: str | None = None
+    commission_amount: float | None = None
+    commission_percent: float = 0.0
     status_changed_at: UtcDateTime | None = None
     created_at: UtcDateTime
     owner: UserBrief | None = None
@@ -82,3 +88,19 @@ class LeadListOut(BaseModel):
 
 class LeadStatusUpdate(BaseModel):
     status: LeadStatus
+    deal_amount: Decimal | None = Field(
+        default=None,
+        ge=0,
+        le=1_000_000_000,
+        description="Сумма заказа — обязательна для статуса «Успешный»",
+    )
+    deal_comment: str | None = Field(default=None, max_length=1000)
+
+    @model_validator(mode="after")
+    def _success_requires_amount(self) -> "LeadStatusUpdate":
+        if self.status is LeadStatus.SUCCESS:
+            if self.deal_amount is None or self.deal_amount <= 0:
+                raise ValueError("Укажите сумму заказа для успешного лида")
+        if self.deal_amount is not None:
+            self.deal_amount = self.deal_amount.quantize(Decimal("0.01"))
+        return self

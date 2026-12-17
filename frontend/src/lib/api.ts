@@ -235,8 +235,19 @@ export const api = {
   leadManagers(): Promise<UserBrief[]> {
     return request<UserBrief[]>("/leads/managers");
   },
-  setLeadStatus(id: number, status: LeadStatus): Promise<Lead> {
-    return request<Lead>(`/leads/${id}/status`, jsonInit("PATCH", { status }));
+  setLeadStatus(
+    id: number,
+    status: LeadStatus,
+    deal?: { amount?: number; comment?: string },
+  ): Promise<Lead> {
+    return request<Lead>(
+      `/leads/${id}/status`,
+      jsonInit("PATCH", {
+        status,
+        ...(deal?.amount != null ? { deal_amount: deal.amount } : {}),
+        ...(deal?.comment !== undefined ? { deal_comment: deal.comment } : {}),
+      }),
+    );
   },
 
   // ── Пользователи (ADMIN) ───────────────────────────────────

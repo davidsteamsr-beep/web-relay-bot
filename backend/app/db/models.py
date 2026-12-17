@@ -265,6 +265,8 @@ class Lead(Base):
     status: Mapped[LeadStatus] = mapped_column(
         lead_status_column_type(), default=LeadStatus.REVIEW, nullable=False
     )
+    deal_amount: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
+    deal_comment: Mapped[str | None] = mapped_column(Text, nullable=True)
     status_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     status_changed_by_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True

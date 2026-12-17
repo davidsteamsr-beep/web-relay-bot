@@ -23,7 +23,7 @@ import {
 } from "../../components/ui";
 import { api, extractErrorMessage } from "../../lib/api";
 import { cn } from "../../lib/cn";
-import { displayName, formatDate, formatPhone, relativeTime } from "../../lib/format";
+import { displayName, formatDate, formatMoney, formatPhone, relativeTime } from "../../lib/format";
 import { haptic, openExternalLink } from "../../lib/telegram";
 import type { CallResult, Lead, LeadCounts, LeadStatus } from "../../lib/types";
 
@@ -191,6 +191,34 @@ function LeadCard({ lead, index }: { lead: Lead; index: number }) {
                 {lead.messenger_label}
                 {lead.messenger_contact ? ` · ${lead.messenger_contact}` : ""}
               </span>
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {lead.status === "SUCCESS" && lead.deal_amount != null ? (
+        <div className="mt-3 rounded-xl bg-[#30d158]/10 px-3 py-2.5">
+          <div className="flex items-baseline justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[11px] font-medium uppercase tracking-[0.05em] text-chrome-500">
+                Бизнес заплатил
+              </p>
+              <p className="mt-0.5 truncate text-[16px] font-semibold tabular-nums text-white">
+                {formatMoney(lead.deal_amount)}
+              </p>
+            </div>
+            <div className="shrink-0 text-right">
+              <p className="text-[11px] font-medium uppercase tracking-[0.05em] text-chrome-500">
+                Ваша комиссия {lead.commission_percent}%
+              </p>
+              <p className="mt-0.5 text-[16px] font-semibold tabular-nums text-[#30d158]">
+                {formatMoney(lead.commission_amount)}
+              </p>
+            </div>
+          </div>
+          {lead.deal_comment ? (
+            <p className="mt-2 whitespace-pre-line text-[12px] leading-snug text-chrome-400">
+              {lead.deal_comment}
             </p>
           ) : null}
         </div>

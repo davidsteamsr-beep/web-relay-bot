@@ -200,6 +200,10 @@ export interface Lead {
   messenger_contact: string | null;
   status: LeadStatus;
   status_label: string;
+  deal_amount: number | null;
+  deal_comment: string | null;
+  commission_amount: number | null;
+  commission_percent: number;
   status_changed_at: string | null;
   created_at: string;
   owner: UserBrief | null;

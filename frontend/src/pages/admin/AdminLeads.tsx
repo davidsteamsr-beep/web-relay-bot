@@ -17,6 +17,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import {
   Badge,
+  Button,
   EmptyState,
   ErrorState,
   Field,
@@ -26,6 +27,7 @@ import {
   PageHeader,
   SectionHeader,
   Segmented,
+  Sheet,
   TextArea,
   TextInput,
 } from "../../components/ui";
@@ -86,83 +88,103 @@ function parseAmount(raw: string): number {
   return Number.isFinite(value) ? value : 0;
 }
 
-function SuccessForm({
-  initialAmount,
-  initialComment,
+function DealSheet({
+  lead,
   saving,
-  onCancel,
+  onClose,
   onSubmit,
 }: {
-  initialAmount: number | null;
-  initialComment: string | null;
+  lead: Lead | null;
   saving: boolean;
-  onCancel: () => void;
+  onClose: () => void;
   onSubmit: (amount: number, comment: string) => void;
 }) {
-  const [amount, setAmount] = useState(
-    initialAmount != null ? String(initialAmount).replace(".", ",") : "",
-  );
-  const [comment, setComment] = useState(initialComment ?? "");
+  const [amount, setAmount] = useState("");
+  const [comment, setComment] = useState("");
+
+  useEffect(() => {
+    if (!lead) return;
+    setAmount(lead.deal_amount != null ? String(lead.deal_amount).replace(".", ",") : "");
+    setComment(lead.deal_comment ?? "");
+  }, [lead?.id, lead?.deal_amount, lead?.deal_comment]);
+
   const value = parseAmount(amount);
   const valid = value > 0;
   const commission = valid ? Math.round(value * 0.25 * 100) / 100 : 0;
 
   return (
-    <div className="space-y-3 rounded-xl bg-[#1c1c1e] p-3">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-chrome-600">
-        Сделка закрыта успешно
-      </p>
-
-      <Field label="Сумма заказа, ₽">
-        <TextInput
-          inputMode="decimal"
-          autoFocus
-          value={amount}
-          onChange={(event) => setAmount(event.target.value)}
-          placeholder="50 000"
-        />
-      </Field>
-
-      <Field label="Комментарий" hint="Необязательно">
-        <TextArea
-          className="min-h-[72px]"
-          value={comment}
-          onChange={(event) => setComment(event.target.value)}
-          placeholder="Оплата по счёту, детали сделки"
-        />
-      </Field>
-
-      <p className="text-[12px] leading-snug text-chrome-500">
-        {valid ? (
-          <>
-            Менеджер получит{" "}
-            <span className="font-semibold text-[#30d158]">{formatMoney(commission)}</span> —
-            25% от суммы заказа.
-          </>
-        ) : (
-          "Укажите сумму заказа, чтобы сохранить успешный лид."
-        )}
-      </p>
-
-      <div className="flex gap-2">
-        <button
-          type="button"
-          onClick={onCancel}
-          disabled={saving}
-          className="flex-1 rounded-xl bg-white/[0.06] px-3 py-2.5 text-[13px] font-semibold text-chrome-300 transition active:bg-white/[0.1] disabled:opacity-60"
-        >
-          Отмена
-        </button>
-        <button
-          type="button"
+    <Sheet
+      open={lead !== null}
+      onClose={onClose}
+      title="Успешный лид"
+      description={
+        lead ? `${lead.business_name} · ${formatPhone(lead.phone)}` : undefined
+      }
+      footer={
+        <Button
+          full
+          size="lg"
+          loading={saving}
+          disabled={!valid}
           onClick={() => onSubmit(value, comment.trim())}
-          disabled={!valid || saving}
-          className="flex-[1.4] rounded-xl bg-[#30d158] px-3 py-2.5 text-[13px] font-semibold text-black transition active:scale-[0.98] disabled:opacity-50"
         >
-          {saving ? "Сохраняем…" : "Сохранить"}
-        </button>
+          Сохранить статус
+        </Button>
+      }
+    >
+      <div className="space-y-4">
+        <Field
+          label="Сумма заказа, ₽"
+          hint={
+            lead?.deal_amount != null
+              ? "Уже сохранено — можно изменить."
+              : "Обязательное поле: с суммы считается комиссия менеджера."
+          }
+        >
+          <TextInput
+            inputMode="decimal"
+            autoFocus
+            value={amount}
+            onChange={(event) => setAmount(event.target.value)}
+            placeholder="50 000"
+          />
+        </Field>
+
+        <Field label="Комментарий" hint="Необязательно">
+          <TextArea
+            className="min-h-[88px]"
+            value={comment}
+            onChange={(event) => setComment(event.target.value)}
+            placeholder="Оплата по счёту, детали сделки"
+          />
+        </Field>
+
+        <div className="rounded-xl bg-[#30d158]/10 px-3.5 py-3">
+          <div className="flex items-baseline justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[11px] font-medium uppercase tracking-[0.05em] text-chrome-500">
+                Бизнес заплатил
+              </p>
+              <p className="mt-0.5 truncate text-[17px] font-semibold tabular-nums text-white">
+                {valid ? formatMoney(value) : "—"}
+              </p>
+            </div>
+            <div className="shrink-0 text-right">
+              <p className="text-[11px] font-medium uppercase tracking-[0.05em] text-chrome-500">
+                Комиссия 25%
+              </p>
+              <p className="mt-0.5 text-[17px] font-semibold tabular-nums text-[#30d158]">
+                {valid ? formatMoney(commission) : "—"}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <p className="text-[12px] leading-snug text-chrome-600">
+          Менеджер увидит лид во вкладке «Успешные» и получит уведомление в Telegram.
+        </p>
       </div>
-    </div>
+    </Sheet>
   );
 }
 
@@ -172,20 +194,14 @@ function LeadRow({
   onToggle,
   onChangeStatus,
   savingStatus,
-  dealFormOpen,
   onOpenDealForm,
-  onCancelDealForm,
-  onSubmitDeal,
 }: {
   lead: Lead;
   expanded: boolean;
   onToggle: () => void;
   onChangeStatus: (status: LeadStatus) => void;
   savingStatus: LeadStatus | null;
-  dealFormOpen: boolean;
   onOpenDealForm: () => void;
-  onCancelDealForm: () => void;
-  onSubmitDeal: (amount: number, comment: string) => void;
 }) {
   const meta = STATUS_META[lead.status];
   const result = RESULT_META[lead.result];
@@ -316,20 +332,17 @@ function LeadRow({
                       {truncate(lead.deal_comment, 400)}
                     </p>
                   ) : null}
-                  {!dealFormOpen ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        haptic("light");
-                        onOpenDealForm();
-                      }}
-                      className="mt-2 inline-flex items-center gap-1.5 text-[12px] font-medium text-chrome-400 transition active:text-white"
-                    >
-                      <Pencil className="h-3.5 w-3.5" strokeWidth={2} />
-                      Изменить сумму
-                    </button>
-                  ) : null}
-                </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      haptic("light");
+                      onOpenDealForm();
+                    }}
+                    className="mt-2 inline-flex items-center gap-1.5 text-[12px] font-medium text-chrome-400 transition active:text-white"
+                  >
+                    <Pencil className="h-3.5 w-3.5" strokeWidth={2} />
+                    Изменить сумму
+                  </button>                </div>
               ) : null}
 
               <div>
@@ -374,16 +387,6 @@ function LeadRow({
                   Для «Успешного» нужна сумма заказа — с неё менеджеру считается комиссия 25%.
                 </p>
               </div>
-
-              {dealFormOpen ? (
-                <SuccessForm
-                  initialAmount={lead.deal_amount}
-                  initialComment={lead.deal_comment}
-                  saving={savingStatus === "SUCCESS"}
-                  onCancel={onCancelDealForm}
-                  onSubmit={onSubmitDeal}
-                />
-              ) : null}
             </div>
           </motion.div>
         ) : null}
@@ -411,7 +414,7 @@ export function AdminLeads() {
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
   const [expandedId, setExpandedId] = useState<number | null>(null);
-  const [dealLeadId, setDealLeadId] = useState<number | null>(null);
+  const [dealLead, setDealLead] = useState<Lead | null>(null);
   const [saving, setSaving] = useState<{ leadId: number; status: LeadStatus } | null>(null);
 
   useEffect(() => {
@@ -481,7 +484,7 @@ export function AdminLeads() {
     try {
       const updated = await api.setLeadStatus(lead.id, next);
       haptic("success");
-      setDealLeadId(null);
+      setDealLead(null);
       toast.success("Статус обновлён", `${updated.business_name} — ${updated.status_label}`);
       setReload((value) => value + 1);
     } catch (reason) {
@@ -491,8 +494,9 @@ export function AdminLeads() {
     }
   };
 
-  const submitDeal = async (lead: Lead, amount: number, comment: string) => {
-    if (saving) return;
+  const submitDeal = async (amount: number, comment: string) => {
+    const lead = dealLead;
+    if (!lead || saving) return;
     setSaving({ leadId: lead.id, status: "SUCCESS" });
     try {
       const updated = await api.setLeadStatus(lead.id, "SUCCESS", {
@@ -500,7 +504,7 @@ export function AdminLeads() {
         comment,
       });
       haptic("success");
-      setDealLeadId(null);
+      setDealLead(null);
       toast.success(
         "Успешный лид сохранён",
         `${updated.business_name} — ${formatMoney(updated.deal_amount ?? amount)}, менеджеру ${formatMoney(
@@ -603,16 +607,12 @@ export function AdminLeads() {
                 key={lead.id}
                 lead={lead}
                 expanded={expandedId === lead.id}
-                onToggle={() => {
-                  if (expandedId === lead.id) setDealLeadId(null);
-                  setExpandedId((current) => (current === lead.id ? null : lead.id));
-                }}
+                onToggle={() =>
+                  setExpandedId((current) => (current === lead.id ? null : lead.id))
+                }
                 onChangeStatus={(next) => void changeStatus(lead, next)}
                 savingStatus={saving?.leadId === lead.id ? saving.status : null}
-                dealFormOpen={dealLeadId === lead.id}
-                onOpenDealForm={() => setDealLeadId(lead.id)}
-                onCancelDealForm={() => setDealLeadId(null)}
-                onSubmitDeal={(amount, comment) => void submitDeal(lead, amount, comment)}
+                onOpenDealForm={() => setDealLead(lead)}
               />
             ))}
             {error ? (
@@ -627,6 +627,16 @@ export function AdminLeads() {
           </>
         )}
       </div>
+
+      <DealSheet
+        lead={dealLead}
+        saving={saving?.status === "SUCCESS"}
+        onClose={() => {
+          if (saving) return;
+          setDealLead(null);
+        }}
+        onSubmit={(amount, comment) => void submitDeal(amount, comment)}
+      />
     </div>
   );
 }

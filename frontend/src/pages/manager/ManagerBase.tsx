@@ -64,8 +64,12 @@ const MESSENGERS: Array<{ value: Messenger; label: string }> = [
 ];
 
 function mapsUrl(contact: PhoneContact): string {
-  const query = [contact.business_name, contact.address].filter(Boolean).join(", ");
-  const target = query && query !== "Без названия" ? query : contact.phone;
+  const name =
+    contact.business_name && contact.business_name !== "Без названия"
+      ? contact.business_name
+      : "";
+  const query = [name, contact.address].filter(Boolean).join(", ");
+  const target = query || contact.phone;
   return `https://yandex.ru/maps/?text=${encodeURIComponent(target)}`;
 }
 

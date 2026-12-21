@@ -1,7 +1,9 @@
 import {
   Activity,
+  BarChart3,
   ChevronRight,
   Images,
+  Link2,
   Settings2,
   Target,
   UserRound,
@@ -23,6 +25,8 @@ export function AdminMore() {
     { to: "/users", label: "Пользователи", hint: "Роли и доступ", icon: Users },
     { to: "/publications", label: "Работы", hint: "Лента канала", icon: Images },
     { to: "/leads", label: "Лиды", hint: "Звонки и статусы", icon: Target },
+    { to: "/lead-stats", label: "Статистика лидов", hint: "Кто кому звонил", icon: BarChart3 },
+    { to: "/referrals", label: "Рефералы", hint: "Кто кого привёл", icon: Link2 },
     { to: "/activity", label: "Журнал", hint: "События системы", icon: Activity },
     { to: "/settings", label: "Настройки", hint: "Ставка и окружение", icon: Settings2 },
   ];

@@ -22,13 +22,14 @@ from app.schemas.referrals import (
     AccrualIn,
     AccrualResultOut,
     InvitedUserOut,
+    ReferralLinkOut,
     ReferralOverviewOut,
     ReferralSummaryOut,
     ReferralTransactionOut,
 )
 from app.services.activity import log_activity
 from app.services.settings import MAX_REFERRAL_PERCENT, get_referral_percent
-from app.services.users import get_user_or_404, referral_link_for, user_out
+from app.services.users import get_user_or_404, referral_link_for, referrals_count_map, user_out
 
 logger = logging.getLogger(__name__)
 
@@ -287,6 +288,38 @@ async def get_transaction(session: AsyncSession, transaction_id: int) -> Referra
     if transaction is None:
         raise HTTPException(status_code=404, detail="Начисление не найдено")
     return serialize_transaction(transaction)
+
+
+async def list_referral_links(session: AsyncSession) -> list[ReferralLinkOut]:
+    """Связки «менеджер → приглашённые» для ручного управления."""
+    managers = (
+        await session.scalars(
+            select(User)
+            .where(User.role == Role.MANAGER, User.is_blocked.is_(False))
+            .order_by(User.first_name.asc().nullslast(), User.username.asc().nullslast(), User.id.asc())
+        )
+    ).all()
+    if not managers:
+        return []
+    invited = (
+        await session.scalars(
+            select(User)
+            .where(User.referrer_id.in_([manager.id for manager in managers]))
+            .order_by(User.created_at.desc(), User.id.desc())
+        )
+    ).all()
+    grouped: dict[int, list[User]] = defaultdict(list)
+    for item in invited:
+        if item.referrer_id is not None:
+            grouped[item.referrer_id].append(item)
+    counts = await referrals_count_map(session, [manager.id for manager in managers])
+    return [
+        ReferralLinkOut(
+            manager=user_out(manager, counts.get(manager.id, 0)),
+            invited=[user_out(item) for item in grouped.get(manager.id, [])],
+        )
+        for manager in managers
+    ]
 
 
 async def referral_summary(session: AsyncSession) -> ReferralSummaryOut:

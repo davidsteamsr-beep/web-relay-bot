@@ -282,6 +282,28 @@ class Lead(Base):
     status_changed_by: Mapped["User | None"] = relationship("User", foreign_keys=[status_changed_by_id])
 
 
+class ManagerPlan(Base):
+    """Дневной план менеджера. Пустые поля означают «считать автоматически»."""
+
+    __tablename__ = "manager_plans"
+
+    manager_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    calls: Mapped[int | None] = mapped_column(nullable=True)
+    demos: Mapped[int | None] = mapped_column(nullable=True)
+    successes: Mapped[int | None] = mapped_column(nullable=True)
+    updated_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+    manager: Mapped["User"] = relationship("User", foreign_keys=[manager_id])
+    updated_by: Mapped["User | None"] = relationship("User", foreign_keys=[updated_by_id])
+
+
 class SendSession(Base):
     """Админ выбрал менеджера командой /send: следующие сообщения идут в его базу."""
 

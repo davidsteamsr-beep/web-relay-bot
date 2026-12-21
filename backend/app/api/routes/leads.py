@@ -10,8 +10,23 @@ from app.core.deps import AdminUser, DbSession, ManagerUser
 from app.db.enums import LeadStatus, Role
 from app.db.models import Lead, User
 from app.schemas.common import UserBrief
-from app.schemas.leads import LeadListOut, LeadOut, LeadStatusUpdate
-from app.services.leads import lead_out, list_leads, set_lead_status
+from app.schemas.leads import (
+    AdminLeadStatsOut,
+    LeadListOut,
+    LeadOut,
+    LeadPeriod,
+    LeadStatusUpdate,
+    ManagerPlanOut,
+    ManagerPlanUpdate,
+)
+from app.services.leads import (
+    admin_lead_stats,
+    lead_out,
+    list_leads,
+    period_since,
+    set_lead_status,
+    set_manager_plan,
+)
 
 router = APIRouter(prefix="/leads", tags=["Лиды"])
 
@@ -22,6 +37,7 @@ async def leads_list(
     session: DbSession,
     status: LeadStatus | None = Query(default=None),
     owner_id: int | None = Query(default=None),
+    period: LeadPeriod = Query(default="all"),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
 ) -> LeadListOut:
@@ -35,7 +51,17 @@ async def leads_list(
         manager_view=not is_admin,
         page=page,
         page_size=page_size,
+        since=period_since(period),
     )
+
+
+@router.get("/stats", response_model=AdminLeadStatsOut, summary="Статистика лидов (ADMIN)")
+async def lead_stats(
+    user: AdminUser,
+    session: DbSession,
+    period: LeadPeriod = Query(default="week"),
+) -> AdminLeadStatsOut:
+    return await admin_lead_stats(session, period=period)
 
 
 @router.get("/managers", response_model=list[UserBrief], summary="Менеджеры для фильтра")
@@ -48,6 +74,25 @@ async def leads_managers(user: AdminUser, session: DbSession) -> list[UserBrief]
         )
     ).all()
     return [UserBrief.model_validate(item) for item in managers]
+
+
+@router.patch(
+    "/plans/{manager_id}",
+    response_model=ManagerPlanOut,
+    summary="План менеджера (ADMIN)",
+)
+async def update_manager_plan(
+    user: AdminUser,
+    session: DbSession,
+    manager_id: int,
+    payload: ManagerPlanUpdate,
+) -> ManagerPlanOut:
+    manager = await session.get(User, manager_id)
+    if manager is None or manager.role is not Role.MANAGER:
+        raise HTTPException(status_code=404, detail="Менеджер не найден")
+    plan = await set_manager_plan(session, manager=manager, admin=user, payload=payload)
+    await session.commit()
+    return plan
 
 
 @router.patch("/{lead_id}/status", response_model=LeadOut, summary="Сменить статус лида")

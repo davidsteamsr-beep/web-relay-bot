@@ -10,6 +10,7 @@ from app.schemas.common import Page
 from app.schemas.referrals import (
     AccrualIn,
     AccrualResultOut,
+    ReferralLinkOut,
     ReferralOverviewOut,
     ReferralSummaryOut,
     ReferralTransactionOut,
@@ -18,6 +19,7 @@ from app.schemas.referrals import (
 from app.services.referrals import (
     accrue_referral,
     get_transaction,
+    list_referral_links,
     list_transactions,
     referral_overview,
     referral_summary,
@@ -35,6 +37,15 @@ async def overview(user: CurrentUser, session: DbSession) -> ReferralOverviewOut
 @router.get("/summary", response_model=ReferralSummaryOut, summary="Итоги по рефералам (ADMIN)")
 async def summary(user: AdminUser, session: DbSession) -> ReferralSummaryOut:
     return await referral_summary(session)
+
+
+@router.get(
+    "/links",
+    response_model=list[ReferralLinkOut],
+    summary="Связки менеджер → приглашённые (ADMIN)",
+)
+async def links(user: AdminUser, session: DbSession) -> list[ReferralLinkOut]:
+    return await list_referral_links(session)
 
 
 @router.get("", response_model=Page[ReferralTransactionOut], summary="Все начисления (ADMIN)")

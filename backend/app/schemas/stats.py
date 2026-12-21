@@ -5,6 +5,7 @@ from __future__ import annotations
 from pydantic import BaseModel, Field
 
 from app.schemas.common import DailyPoint
+from app.schemas.leads import ManagerPlanOut, ManagerRatingOut, PlanDayOut
 from app.schemas.settings import ActivityOut
 from app.schemas.users import UserOut
 
@@ -61,6 +62,11 @@ class ManagerDashboardOut(BaseModel):
     leads_active: int = 0
     leads_success: int = 0
     leads_closed: int = 0
+    plan: ManagerPlanOut
+    plan_today: PlanDayOut
+    plan_week: list[PlanDayOut] = Field(default_factory=list)
+    points: float = 0.0
+    rating: ManagerRatingOut
 
 
 class InvitedUserOut(UserOut):

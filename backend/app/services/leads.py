@@ -11,29 +11,38 @@ from __future__ import annotations
 
 import html
 import logging
+import math
 import re
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.config import settings
 from app.db.enums import ActionType, CallResult, LeadStatus, Messenger, Role
-from app.db.models import Lead, PhoneContact, SendSession, User, utcnow
+from app.db.models import Lead, ManagerPlan, PhoneContact, SendSession, User, utcnow
 from app.schemas.common import UserBrief
 from app.schemas.leads import (
+    AdminLeadStatsOut,
     CallResultIn,
     LeadCounts,
     LeadListOut,
     LeadOut,
+    LeadPeriod,
+    LeadStatsTotals,
+    ManagerLeadStats,
+    ManagerPlanOut,
+    ManagerPlanUpdate,
     PhoneContactListOut,
     PhoneContactOut,
 )
 from app.services.activity import log_activity
 from app.services.telegram_notify import notify_user
+from app.utils.time import local_today, start_of_local_day_utc
 
 logger = logging.getLogger(__name__)
 
@@ -357,10 +366,13 @@ async def list_leads(
     manager_view: bool = False,
     page: int = 1,
     page_size: int = 20,
+    since: datetime | None = None,
 ) -> LeadListOut:
     base_filters = []
     if owner_id is not None:
         base_filters.append(Lead.owner_id == owner_id)
+    if since is not None:
+        base_filters.append(Lead.created_at >= since)
     if manager_view:
         base_filters.append(Lead.status.in_(MANAGER_VISIBLE_STATUSES))
 
@@ -558,3 +570,235 @@ async def clear_send_session(session: AsyncSession, admin_id: int) -> bool:
 
 def manager_display(user: User | None) -> str:
     return _display_name(user)
+
+
+PERIOD_DAYS = {"week": 7, "month": 30}
+
+
+def period_since(period: str) -> datetime | None:
+    """Начало периода статистики. «Всё время» возвращает None."""
+    days = PERIOD_DAYS.get(period)
+    if days is None:
+        return None
+    return start_of_local_day_utc(local_today() - timedelta(days=days - 1))
+
+
+def _as_float(value: object) -> float:
+    if value is None:
+        return 0.0
+    return float(Decimal(str(value)).quantize(Decimal("0.01")))
+
+
+async def _team_daily_norms(session: AsyncSession) -> tuple[int, int, int]:
+    """Средние дневные цели команды за последние 7 дней."""
+    since = start_of_local_day_utc(local_today() - timedelta(days=6))
+    managers_count = int(
+        await session.scalar(
+            select(func.count(User.id)).where(User.role == Role.MANAGER, User.is_blocked.is_(False))
+        )
+        or 0
+    )
+    managers_count = max(1, managers_count)
+    totals = (
+        await session.execute(
+            select(
+                func.count(Lead.id),
+                func.coalesce(func.sum(case((Lead.result == CallResult.DEMO, 1), else_=0)), 0),
+                func.coalesce(
+                    func.sum(case((Lead.status == LeadStatus.SUCCESS, 1), else_=0)), 0
+                ),
+            ).where(Lead.created_at >= since)
+        )
+    ).one()
+    calls, demos, successes = (int(totals[0] or 0), int(totals[1] or 0), int(totals[2] or 0))
+    calls_norm = max(5, math.ceil(calls / managers_count / 7))
+    demos_norm = max(1, math.ceil(demos / managers_count / 7))
+    successes_norm = max(1, math.ceil(successes / managers_count / 7))
+    return calls_norm, demos_norm, successes_norm
+
+
+async def manager_plan(
+    session: AsyncSession,
+    manager: User,
+    *,
+    base_count: int | None = None,
+    norms: tuple[int, int, int] | None = None,
+) -> ManagerPlanOut:
+    """Дневной план: авто-нормы команды плюс ручные переопределения админа."""
+    if base_count is None:
+        base_count = await count_contacts(session, manager.id)
+    calls_norm, demos_norm, successes_norm = norms or await _team_daily_norms(session)
+    auto_calls = calls_norm
+    if base_count > 0:
+        auto_calls = max(calls_norm, min(base_count, 50))
+
+    override = await session.get(ManagerPlan, manager.id)
+    calls_override = override.calls if override is not None else None
+    demos_override = override.demos if override is not None else None
+    successes_override = override.successes if override is not None else None
+
+    return ManagerPlanOut(
+        manager_id=manager.id,
+        calls=auto_calls if calls_override is None else calls_override,
+        demos=demos_norm if demos_override is None else demos_override,
+        successes=successes_norm if successes_override is None else successes_override,
+        calls_auto=auto_calls,
+        demos_auto=demos_norm,
+        successes_auto=successes_norm,
+        calls_override=calls_override,
+        demos_override=demos_override,
+        successes_override=successes_override,
+        is_custom=override is not None,
+    )
+
+
+async def set_manager_plan(
+    session: AsyncSession,
+    *,
+    manager: User,
+    admin: User,
+    payload: ManagerPlanUpdate,
+) -> ManagerPlanOut:
+    """Сохраняет ручной план. Все поля пустые — возвращает авто-режим."""
+    override = await session.get(ManagerPlan, manager.id)
+    empty = payload.calls is None and payload.demos is None and payload.successes is None
+
+    if empty:
+        if override is not None:
+            await session.delete(override)
+            await session.flush()
+    else:
+        if override is None:
+            override = ManagerPlan(manager_id=manager.id)
+            session.add(override)
+        override.calls = payload.calls
+        override.demos = payload.demos
+        override.successes = payload.successes
+        override.updated_by_id = admin.id
+        override.updated_at = utcnow()
+        await session.flush()
+
+    await log_activity(
+        session,
+        admin.id,
+        ActionType.PLAN_UPDATED,
+        {
+            "manager_id": manager.id,
+            "manager": _display_name(manager),
+            "calls": payload.calls,
+            "demos": payload.demos,
+            "successes": payload.successes,
+        },
+    )
+    return await manager_plan(session, manager)
+
+
+def _lead_row_stats(row: object) -> dict[str, object]:
+    return {
+        "calls": int(row[1] or 0),
+        "demos": int(row[2] or 0),
+        "review": int(row[3] or 0),
+        "active": int(row[4] or 0),
+        "success": int(row[5] or 0),
+        "closed": int(row[6] or 0),
+        "deal_amount": _as_float(row[7]),
+        "last_lead_at": row[8],
+    }
+
+
+async def admin_lead_stats(
+    session: AsyncSession, period: LeadPeriod = "week"
+) -> AdminLeadStatsOut:
+    """Сводка лидов по менеджерам: кто сколько звонил и на какую сумму закрыл."""
+    since = period_since(period)
+    managers = (
+        await session.scalars(
+            select(User)
+            .where(User.role == Role.MANAGER, User.is_blocked.is_(False))
+            .order_by(User.first_name.asc().nullslast(), User.username.asc().nullslast(), User.id.asc())
+        )
+    ).all()
+    manager_ids = [manager.id for manager in managers]
+
+    base_rows = (
+        await session.execute(
+            select(PhoneContact.owner_id, func.count(PhoneContact.id))
+            .where(PhoneContact.owner_id.in_(manager_ids))
+            .group_by(PhoneContact.owner_id)
+        )
+    ).all() if manager_ids else []
+    base_counts = {int(owner_id): int(count) for owner_id, count in base_rows}
+
+    rows = (
+        await session.execute(
+            select(
+                Lead.owner_id,
+                func.count(Lead.id),
+                func.coalesce(func.sum(case((Lead.result == CallResult.DEMO, 1), else_=0)), 0),
+                func.coalesce(func.sum(case((Lead.status == LeadStatus.REVIEW, 1), else_=0)), 0),
+                func.coalesce(func.sum(case((Lead.status == LeadStatus.ACTIVE, 1), else_=0)), 0),
+                func.coalesce(func.sum(case((Lead.status == LeadStatus.SUCCESS, 1), else_=0)), 0),
+                func.coalesce(func.sum(case((Lead.status == LeadStatus.CLOSED, 1), else_=0)), 0),
+                func.coalesce(
+                    func.sum(case((Lead.status == LeadStatus.SUCCESS, Lead.deal_amount), else_=0)),
+                    0,
+                ),
+                func.max(Lead.created_at),
+            )
+            .where(Lead.owner_id.in_(manager_ids))
+            .group_by(Lead.owner_id)
+        )
+    ).all() if manager_ids else []
+    stats_by_owner = {int(row[0]): _lead_row_stats(row) for row in rows}
+
+    norms = await _team_daily_norms(session)
+    items: list[ManagerLeadStats] = []
+    totals = LeadStatsTotals()
+
+    for manager in managers:
+        stats = stats_by_owner.get(manager.id, {})
+        calls = int(stats.get("calls", 0))
+        demos = int(stats.get("demos", 0))
+        active = int(stats.get("active", 0))
+        success = int(stats.get("success", 0))
+        closed = int(stats.get("closed", 0))
+        review = int(stats.get("review", 0))
+        deal_amount = float(stats.get("deal_amount", 0.0))
+        commission = round(deal_amount * float(COMMISSION_PERCENT) / 100, 2)
+        points = calls * 0.5 + demos * 2 + active + success * 3
+
+        plan = await manager_plan(
+            session,
+            manager,
+            base_count=base_counts.get(manager.id, 0),
+            norms=norms,
+        )
+        items.append(
+            ManagerLeadStats(
+                manager=UserBrief.model_validate(manager),
+                calls=calls,
+                demos=demos,
+                review=review,
+                active=active,
+                success=success,
+                closed=closed,
+                deal_amount=_as_float(deal_amount),
+                commission=commission,
+                points=round(points, 2),
+                last_lead_at=stats.get("last_lead_at"),
+                plan=plan,
+            )
+        )
+
+        totals.calls += calls
+        totals.demos += demos
+        totals.review += review
+        totals.active += active
+        totals.success += success
+        totals.closed += closed
+        totals.deal_amount = _as_float(totals.deal_amount + deal_amount)
+        totals.commission = _as_float(totals.commission + commission)
+        totals.points = round(totals.points + points, 2)
+
+    items.sort(key=lambda item: (-item.points, -item.success, -item.calls, item.manager.id))
+    return AdminLeadStatsOut(period=period, totals=totals, managers=items)

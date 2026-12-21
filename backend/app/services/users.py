@@ -421,6 +421,68 @@ async def set_user_role(session: AsyncSession, actor: User, target_id: int, role
     return target
 
 
+async def set_user_referrer(
+    session: AsyncSession,
+    actor: User,
+    target_id: int,
+    referrer_id: int | None,
+) -> User:
+    """Админ вручную привязывает или отвязывает реферала."""
+    target = await get_user_or_404(session, target_id)
+
+    if referrer_id is None:
+        if target.referrer_id is None:
+            return target
+        previous = target.referrer_id
+        target.referrer_id = None
+        await session.flush()
+        await log_activity(
+            session,
+            actor.id,
+            ActionType.REFERRAL_DETACHED,
+            {"target_id": target.id, "previous_referrer_id": previous, "source": "admin"},
+        )
+        return target
+
+    if referrer_id == target.id:
+        raise HTTPException(status_code=400, detail="Нельзя привязать человека к самому себе")
+    referrer = await get_user_or_404(session, referrer_id)
+    if referrer.role is not Role.MANAGER:
+        raise HTTPException(status_code=400, detail="Реферером может быть только менеджер")
+    if referrer.is_blocked:
+        raise HTTPException(status_code=400, detail="Реферер заблокирован")
+    if target.referrer_id == referrer.id:
+        return target
+
+    seen: set[int] = set()
+    cursor = referrer
+    while cursor.referrer_id is not None:
+        if cursor.referrer_id == target.id:
+            raise HTTPException(status_code=400, detail="Нельзя создать реферальный цикл")
+        if cursor.referrer_id in seen:
+            break
+        seen.add(cursor.referrer_id)
+        next_cursor = await session.get(User, cursor.referrer_id)
+        if next_cursor is None:
+            break
+        cursor = next_cursor
+
+    target.referrer_id = referrer.id
+    await session.flush()
+    await log_activity(
+        session,
+        actor.id,
+        ActionType.REFERRAL_ATTACHED,
+        {
+            "target_id": target.id,
+            "referrer_id": referrer.id,
+            "referrer_telegram_id": referrer.telegram_id,
+            "source": "admin",
+        },
+    )
+    return target
+
+
 async def set_user_blocked(session: AsyncSession, actor: User, target_id: int, blocked: bool) -> User:
     target = await get_user_or_404(session, target_id)
     if target.id == actor.id:

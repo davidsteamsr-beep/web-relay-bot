@@ -12,7 +12,7 @@ from app.schemas.common import MessageOut, Page
 from app.schemas.publications import PublicationOut
 from app.schemas.referrals import ReferralOverviewOut, ReferralTransactionOut
 from app.schemas.settings import ActivityOut
-from app.schemas.users import UserCreate, UserDetail, UserOut, UserUpdate
+from app.schemas.users import ReferrerUpdate, UserCreate, UserDetail, UserOut, UserUpdate
 from app.services.activity import list_activity
 from app.services.channel_members import lookup_channel_member
 from app.services.publications import list_publications
@@ -25,6 +25,7 @@ from app.services.users import (
     list_users,
     referrals_count_map,
     set_user_blocked,
+    set_user_referrer,
     set_user_role,
     user_out,
 )
@@ -95,6 +96,22 @@ async def update_user(
         await set_user_role(session, user, user_id, payload.role)
     if payload.is_blocked is not None:
         await set_user_blocked(session, user, user_id, payload.is_blocked)
+    await session.commit()
+    return await get_user_detail(session, user_id)
+
+
+@router.put(
+    "/{user_id}/referrer",
+    response_model=UserDetail,
+    summary="Привязать или отвязать реферера (ADMIN)",
+)
+async def update_user_referrer(
+    user: AdminUser,
+    session: DbSession,
+    user_id: int,
+    payload: ReferrerUpdate,
+) -> UserDetail:
+    await set_user_referrer(session, user, user_id, payload.referrer_id)
     await session.commit()
     return await get_user_detail(session, user_id)
 

@@ -164,6 +164,92 @@ export interface ManagerDashboard {
   leads_active: number;
   leads_success: number;
   leads_closed: number;
+  plan: ManagerPlan;
+  plan_today: PlanDay;
+  plan_week: PlanDay[];
+  points: number;
+  rating: ManagerRating;
+}
+
+export type LeadPeriod = "week" | "month" | "all";
+
+export interface LeadStatsTotals {
+  calls: number;
+  demos: number;
+  review: number;
+  active: number;
+  success: number;
+  closed: number;
+  deal_amount: number;
+  commission: number;
+  points: number;
+}
+
+export interface ManagerPlan {
+  manager_id: number;
+  calls: number;
+  demos: number;
+  successes: number;
+  calls_auto: number;
+  demos_auto: number;
+  successes_auto: number;
+  calls_override: number | null;
+  demos_override: number | null;
+  successes_override: number | null;
+  is_custom: boolean;
+}
+
+export interface PlanDay {
+  date: string;
+  label: string;
+  calls_plan: number;
+  calls_fact: number;
+  demos_plan: number;
+  demos_fact: number;
+  successes_plan: number;
+  successes_fact: number;
+  is_today: boolean;
+}
+
+export interface RatingEntry {
+  manager: UserBrief;
+  points: number;
+  calls: number;
+  demos: number;
+  success: number;
+}
+
+export interface ManagerRating {
+  rank: number;
+  total: number;
+  points: number;
+  leaders: RatingEntry[];
+}
+
+export interface ManagerLeadStats {
+  manager: UserBrief;
+  calls: number;
+  demos: number;
+  review: number;
+  active: number;
+  success: number;
+  closed: number;
+  deal_amount: number;
+  commission: number;
+  points: number;
+  last_lead_at: string | null;
+  plan: ManagerPlan;
+}
+
+export interface AdminLeadStats {
+  period: LeadPeriod;
+  totals: LeadStatsTotals;
+  managers: ManagerLeadStats[];
+}
+
+export interface ReferralLink {
+  manager: User;
+  invited: User[];
 }
 
 export type LeadStatus = "REVIEW" | "ACTIVE" | "SUCCESS" | "CLOSED";

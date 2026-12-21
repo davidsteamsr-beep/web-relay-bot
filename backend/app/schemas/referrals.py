@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field, field_validator
 from app.db.enums import TransactionStatus
 from app.schemas.common import ORMModel, UtcDateTime, UserBrief
 from app.schemas.stats import InvitedUserOut
+from app.schemas.users import UserOut
 
 
 class ReferralTransactionOut(ORMModel):
@@ -80,3 +81,8 @@ class ReferralSummaryOut(BaseModel):
     pending_total: float
     deals: int
     percent: float
+
+
+class ReferralLinkOut(BaseModel):
+    manager: UserOut
+    invited: list[UserOut] = Field(default_factory=list)

@@ -3,16 +3,16 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.config import settings
-from app.db.enums import LeadStatus, Role, TransactionStatus
+from app.db.enums import CallResult, LeadStatus, Role, TransactionStatus
 from app.db.models import (
     ActivityLog,
     Lead,
@@ -22,7 +22,8 @@ from app.db.models import (
     ReferralTransaction,
     User,
 )
-from app.schemas.common import DailyPoint
+from app.schemas.common import DailyPoint, UserBrief
+from app.schemas.leads import ManagerPlanOut, ManagerRatingOut, PlanDayOut, RatingEntryOut
 from app.schemas.stats import (
     AdminDashboardOut,
     AdminTotals,
@@ -30,9 +31,17 @@ from app.schemas.stats import (
     ManagerDashboardOut,
 )
 from app.services.activity import recent_activity
+from app.services.leads import manager_plan
 from app.services.settings import get_referral_percent
 from app.services.users import referral_link_for
-from app.utils.time import as_utc, last_days, start_of_local_day_utc, to_local, weekday_label
+from app.utils.time import (
+    as_utc,
+    last_days,
+    local_today,
+    start_of_local_day_utc,
+    to_local,
+    weekday_label,
+)
 
 
 def _money(value: Any) -> float:
@@ -198,6 +207,137 @@ async def executor_dashboard(session: AsyncSession, user: User) -> ExecutorDashb
     )
 
 
+def _week_days() -> tuple[list[date], datetime]:
+    """Текущая неделя с понедельника: дни и UTC-начало понедельника."""
+    today = local_today()
+    monday = today - timedelta(days=today.weekday())
+    days = [monday + timedelta(days=offset) for offset in range(7)]
+    return days, start_of_local_day_utc(monday)
+
+
+async def _manager_rating(session: AsyncSession, user: User) -> ManagerRatingOut:
+    """Рейтинг недели по очкам: успех 3, демо 2, активный 1, звонок 0.5."""
+    _, since = _week_days()
+    managers = (
+        await session.scalars(
+            select(User)
+            .where(User.role == Role.MANAGER, User.is_blocked.is_(False))
+            .order_by(User.first_name.asc().nullslast(), User.username.asc().nullslast(), User.id.asc())
+        )
+    ).all()
+    manager_ids = [manager.id for manager in managers]
+    call_map: dict[int, tuple[int, int]] = {}
+    status_map: dict[int, tuple[int, int]] = {}
+
+    if manager_ids:
+        call_rows = (
+            await session.execute(
+                select(
+                    Lead.owner_id,
+                    func.count(Lead.id),
+                    func.coalesce(func.sum(case((Lead.result == CallResult.DEMO, 1), else_=0)), 0),
+                )
+                .where(Lead.owner_id.in_(manager_ids), Lead.created_at >= since)
+                .group_by(Lead.owner_id)
+            )
+        ).all()
+        call_map = {int(row[0]): (int(row[1]), int(row[2])) for row in call_rows}
+
+        status_rows = (
+            await session.execute(
+                select(
+                    Lead.owner_id,
+                    Lead.status,
+                    func.count(Lead.id),
+                )
+                .where(
+                    Lead.owner_id.in_(manager_ids),
+                    Lead.status_changed_at >= since,
+                    Lead.status.in_((LeadStatus.ACTIVE, LeadStatus.SUCCESS)),
+                )
+                .group_by(Lead.owner_id, Lead.status)
+            )
+        ).all()
+        for row in status_rows:
+            owner_id = int(row[0])
+            active, success = status_map.get(owner_id, (0, 0))
+            status_value = row[1].value if hasattr(row[1], "value") else row[1]
+            if status_value == LeadStatus.ACTIVE.value:
+                active += int(row[2])
+            else:
+                success += int(row[2])
+            status_map[owner_id] = (active, success)
+
+    entries: list[RatingEntryOut] = []
+    for manager in managers:
+        calls, demos = call_map.get(manager.id, (0, 0))
+        active, success = status_map.get(manager.id, (0, 0))
+        points = calls * 0.5 + demos * 2 + active + success * 3
+        entries.append(
+            RatingEntryOut(
+                manager=UserBrief.model_validate(manager),
+                points=round(points, 2),
+                calls=calls,
+                demos=demos,
+                success=success,
+            )
+        )
+
+    entries.sort(
+        key=lambda item: (
+            -item.points,
+            -item.success,
+            -item.demos,
+            -item.calls,
+            item.manager.id,
+        )
+    )
+    own = next((item for item in entries if item.manager.id == user.id), None)
+    rank = entries.index(own) + 1 if own is not None else 0
+    return ManagerRatingOut(
+        rank=rank,
+        total=len(entries),
+        points=own.points if own is not None else 0.0,
+        leaders=entries,
+    )
+
+
+def _own_week_days(
+    days: list[date],
+    plan: ManagerPlanOut,
+    lead_rows: list[Lead],
+    success_rows: list[Lead],
+) -> list[PlanDayOut]:
+    today = local_today()
+    calls_by_day: dict[date, int] = defaultdict(int)
+    demos_by_day: dict[date, int] = defaultdict(int)
+    success_by_day: dict[date, int] = defaultdict(int)
+
+    for lead in lead_rows:
+        day = to_local(as_utc(lead.created_at)).date()
+        calls_by_day[day] += 1
+        if lead.result is CallResult.DEMO:
+            demos_by_day[day] += 1
+    for lead in success_rows:
+        if lead.status_changed_at is not None:
+            success_by_day[to_local(as_utc(lead.status_changed_at)).date()] += 1
+
+    return [
+        PlanDayOut(
+            date=day.isoformat(),
+            label=weekday_label(day),
+            calls_plan=plan.calls,
+            calls_fact=calls_by_day.get(day, 0),
+            demos_plan=plan.demos,
+            demos_fact=demos_by_day.get(day, 0),
+            successes_plan=plan.successes,
+            successes_fact=success_by_day.get(day, 0),
+            is_today=day == today,
+        )
+        for day in days
+    ]
+
+
 async def manager_dashboard(session: AsyncSession, user: User) -> ManagerDashboardOut:
     days, points, since = _week_bounds()
 
@@ -296,6 +436,26 @@ async def manager_dashboard(session: AsyncSession, user: User) -> ManagerDashboa
     )
     own_lead_counts = {status: int(count) for status, count in own_lead_rows}
 
+    plan = await manager_plan(session, user, base_count=int(base_count))
+    week_days, week_start = _week_days()
+    week_leads = (
+        await session.scalars(
+            select(Lead).where(Lead.owner_id == user.id, Lead.created_at >= week_start)
+        )
+    ).all()
+    week_successes = (
+        await session.scalars(
+            select(Lead).where(
+                Lead.owner_id == user.id,
+                Lead.status == LeadStatus.SUCCESS,
+                Lead.status_changed_at >= week_start,
+            )
+        )
+    ).all()
+    plan_week = _own_week_days(week_days, plan, list(week_leads), list(week_successes))
+    plan_today = next((day for day in plan_week if day.is_today), plan_week[0])
+    rating = await _manager_rating(session, user)
+
     return ManagerDashboardOut(
         invited_total=int(invited_total),
         invited_active=int(invited_active),
@@ -311,4 +471,9 @@ async def manager_dashboard(session: AsyncSession, user: User) -> ManagerDashboa
         leads_active=own_lead_counts.get(LeadStatus.ACTIVE, 0),
         leads_success=own_lead_counts.get(LeadStatus.SUCCESS, 0),
         leads_closed=own_lead_counts.get(LeadStatus.CLOSED, 0),
+        plan=plan,
+        plan_today=plan_today,
+        plan_week=plan_week,
+        points=rating.points,
+        rating=rating,
     )

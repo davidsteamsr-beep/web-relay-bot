@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -104,3 +105,86 @@ class LeadStatusUpdate(BaseModel):
         if self.deal_amount is not None:
             self.deal_amount = self.deal_amount.quantize(Decimal("0.01"))
         return self
+
+
+LeadPeriod = Literal["week", "month", "all"]
+
+
+class LeadStatsTotals(BaseModel):
+    calls: int = 0
+    demos: int = 0
+    review: int = 0
+    active: int = 0
+    success: int = 0
+    closed: int = 0
+    deal_amount: float = 0.0
+    commission: float = 0.0
+    points: float = 0.0
+
+
+class ManagerPlanOut(BaseModel):
+    manager_id: int
+    calls: int = 0
+    demos: int = 0
+    successes: int = 0
+    calls_auto: int = 0
+    demos_auto: int = 0
+    successes_auto: int = 0
+    calls_override: int | None = None
+    demos_override: int | None = None
+    successes_override: int | None = None
+    is_custom: bool = False
+
+
+class ManagerLeadStats(BaseModel):
+    manager: UserBrief
+    calls: int = 0
+    demos: int = 0
+    review: int = 0
+    active: int = 0
+    success: int = 0
+    closed: int = 0
+    deal_amount: float = 0.0
+    commission: float = 0.0
+    points: float = 0.0
+    last_lead_at: UtcDateTime | None = None
+    plan: ManagerPlanOut
+
+
+class AdminLeadStatsOut(BaseModel):
+    period: LeadPeriod
+    totals: LeadStatsTotals
+    managers: list[ManagerLeadStats] = Field(default_factory=list)
+
+
+class ManagerPlanUpdate(BaseModel):
+    calls: int | None = Field(default=None, ge=0, le=10_000)
+    demos: int | None = Field(default=None, ge=0, le=10_000)
+    successes: int | None = Field(default=None, ge=0, le=10_000)
+
+
+class PlanDayOut(BaseModel):
+    date: str
+    label: str
+    calls_plan: int = 0
+    calls_fact: int = 0
+    demos_plan: int = 0
+    demos_fact: int = 0
+    successes_plan: int = 0
+    successes_fact: int = 0
+    is_today: bool = False
+
+
+class RatingEntryOut(BaseModel):
+    manager: UserBrief
+    points: float = 0.0
+    calls: int = 0
+    demos: int = 0
+    success: int = 0
+
+
+class ManagerRatingOut(BaseModel):
+    rank: int = 0
+    total: int = 0
+    points: float = 0.0
+    leaders: list[RatingEntryOut] = Field(default_factory=list)

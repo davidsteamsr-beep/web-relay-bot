@@ -3,6 +3,7 @@ import type {
   ActivityItem,
   ActivityTypeOption,
   AdminDashboard,
+  AdminLeadStats,
   AppSettings,
   AuthResponse,
   CallResult,
@@ -10,14 +11,17 @@ import type {
   ExecutorDashboard,
   Lead,
   LeadList,
+  LeadPeriod,
   LeadStatus,
   ManagerDashboard,
+  ManagerPlan,
   MeResponse,
   Messenger,
   Page,
   PhoneContactList,
   Publication,
   PublicationFilters,
+  ReferralLink,
   ReferralOverview,
   Role,
   User,
@@ -227,6 +231,7 @@ export const api = {
   leads(params: {
     status?: LeadStatus;
     owner_id?: number;
+    period?: LeadPeriod;
     page?: number;
     page_size?: number;
   }): Promise<LeadList> {
@@ -234,6 +239,15 @@ export const api = {
   },
   leadManagers(): Promise<UserBrief[]> {
     return request<UserBrief[]>("/leads/managers");
+  },
+  leadStats(period: LeadPeriod = "week"): Promise<AdminLeadStats> {
+    return request<AdminLeadStats>(`/leads/stats${qs({ period })}`);
+  },
+  setManagerPlan(
+    managerId: number,
+    payload: { calls?: number | null; demos?: number | null; successes?: number | null },
+  ): Promise<ManagerPlan> {
+    return request<ManagerPlan>(`/leads/plans/${managerId}`, jsonInit("PATCH", payload));
   },
   setLeadStatus(
     id: number,
@@ -275,6 +289,12 @@ export const api = {
   userPublications(id: number, page = 1, pageSize = 20): Promise<Page<Publication>> {
     return request<Page<Publication>>(`/users/${id}/publications${qs({ page, page_size: pageSize })}`);
   },
+  setReferrer(userId: number, referrerId: number | null): Promise<UserDetail> {
+    return request<UserDetail>(
+      `/users/${userId}/referrer`,
+      jsonInit("PUT", { referrer_id: referrerId }),
+    );
+  },
 
   // ── Публикации ─────────────────────────────────────────────
   publications(filters: PublicationFilters): Promise<Page<Publication>> {
@@ -293,6 +313,9 @@ export const api = {
   },
   myReferral(): Promise<ReferralOverview> {
     return request<ReferralOverview>("/me/referral");
+  },
+  referralLinks(): Promise<ReferralLink[]> {
+    return request<ReferralLink[]>("/referrals/links");
   },
 
   // ── Журнал (ADMIN) ─────────────────────────────────────────

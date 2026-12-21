@@ -118,6 +118,8 @@ class ActionType:
     LEAD_CREATED = "LEAD_CREATED"
     LEAD_STATUS_CHANGED = "LEAD_STATUS_CHANGED"
     SEND_SESSION_STARTED = "SEND_SESSION_STARTED"
+    REFERRAL_DETACHED = "REFERRAL_DETACHED"
+    PLAN_UPDATED = "PLAN_UPDATED"
 
 
 ACTION_TITLES: dict[str, str] = {
@@ -142,4 +144,6 @@ ACTION_TITLES: dict[str, str] = {
     ActionType.LEAD_CREATED: "Лид после звонка",
     ActionType.LEAD_STATUS_CHANGED: "Смена статуса лида",
     ActionType.SEND_SESSION_STARTED: "Старт выдачи базы",
+    ActionType.REFERRAL_DETACHED: "Отвязка реферала",
+    ActionType.PLAN_UPDATED: "Изменение плана менеджера",
 }

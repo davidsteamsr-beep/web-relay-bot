@@ -54,6 +54,12 @@ class UserUpdate(BaseModel):
     is_blocked: bool | None = None
 
 
+class ReferrerUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    referrer_id: int | None = Field(default=None, gt=0, description="Менеджер, который привёл")
+
+
 class TelegramAuthIn(BaseModel):
     init_data: str = Field(min_length=1, alias="initData")
 

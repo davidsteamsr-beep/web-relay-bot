@@ -9,6 +9,7 @@ import { AdminUsers } from "./pages/admin/AdminUsers";
 import { AdminUserDetail } from "./pages/admin/AdminUserDetail";
 import { AdminPublications } from "./pages/admin/AdminPublications";
 import { AdminLeads } from "./pages/admin/AdminLeads";
+import { AdminBases } from "./pages/admin/AdminBases";
 import { AdminLeadStats } from "./pages/admin/AdminLeadStats";
 import { AdminReferrals } from "./pages/admin/AdminReferrals";
 import { AdminMore } from "./pages/admin/AdminMore";
@@ -31,6 +32,7 @@ function AdminRoutes() {
       <Route path="/users/:id" element={<AdminUserDetail />} />
       <Route path="/publications" element={<AdminPublications />} />
       <Route path="/leads" element={<AdminLeads />} />
+      <Route path="/bases" element={<AdminBases />} />
       <Route path="/lead-stats" element={<AdminLeadStats />} />
       <Route path="/referrals" element={<AdminReferrals />} />
       <Route path="/more" element={<AdminMore />} />

@@ -30,7 +30,7 @@ const adminNav: NavItem[] = [
     to: "/more",
     label: "Ещё",
     icon: MoreHorizontal,
-    match: ["/more", "/activity", "/settings", "/profile", "/lead-stats", "/referrals"],
+    match: ["/more", "/activity", "/settings", "/profile", "/lead-stats", "/referrals", "/bases"],
   },
 ];
 

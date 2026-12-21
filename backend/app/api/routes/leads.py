@@ -18,9 +18,12 @@ from app.schemas.leads import (
     LeadStatusUpdate,
     ManagerPlanOut,
     ManagerPlanUpdate,
+    RemovedOut,
 )
 from app.services.leads import (
     admin_lead_stats,
+    clear_leads,
+    delete_lead,
     lead_out,
     list_leads,
     period_since,
@@ -93,6 +96,38 @@ async def update_manager_plan(
     plan = await set_manager_plan(session, manager=manager, admin=user, payload=payload)
     await session.commit()
     return plan
+
+
+@router.delete("", response_model=RemovedOut, summary="Удалить все лиды менеджера (ADMIN)")
+async def delete_manager_leads(
+    user: AdminUser,
+    session: DbSession,
+    owner_id: int = Query(ge=1, description="Менеджер, чьи лиды удаляем"),
+    status: LeadStatus | None = Query(default=None),
+    period: LeadPeriod = Query(default="all"),
+) -> RemovedOut:
+    manager = await session.get(User, owner_id)
+    if manager is None or manager.role is not Role.MANAGER:
+        raise HTTPException(status_code=404, detail="Менеджер не найден")
+    removed = await clear_leads(
+        session,
+        actor=user,
+        manager=manager,
+        status_filter=status,
+        since=period_since(period),
+    )
+    await session.commit()
+    return RemovedOut(removed=removed)
+
+
+@router.delete("/{lead_id}", response_model=RemovedOut, summary="Удалить лид (ADMIN)")
+async def delete_single_lead(user: AdminUser, session: DbSession, lead_id: int) -> RemovedOut:
+    lead = await session.get(Lead, lead_id)
+    if lead is None:
+        raise HTTPException(status_code=404, detail="Лид не найден")
+    await delete_lead(session, actor=user, lead=lead)
+    await session.commit()
+    return RemovedOut(removed=1)
 
 
 @router.patch("/{lead_id}/status", response_model=LeadOut, summary="Сменить статус лида")

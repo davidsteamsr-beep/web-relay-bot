@@ -2,6 +2,7 @@ import type {
   ActivityFilters,
   ActivityItem,
   ActivityTypeOption,
+  AdminBase,
   AdminDashboard,
   AdminLeadStats,
   AppSettings,
@@ -214,6 +215,22 @@ export const api = {
   baseContacts(page = 1, pageSize = 20): Promise<PhoneContactList> {
     return request<PhoneContactList>(`/base${qs({ page, page_size: pageSize })}`);
   },
+  baseSummary(): Promise<AdminBase> {
+    return request<AdminBase>("/base/summary");
+  },
+  adminBaseContacts(ownerId: number, page = 1, pageSize = 20): Promise<PhoneContactList> {
+    return request<PhoneContactList>(
+      `/base${qs({ owner_id: ownerId, page, page_size: pageSize })}`,
+    );
+  },
+  deleteContact(id: number): Promise<{ removed: number }> {
+    return request<{ removed: number }>(`/base/${id}`, { method: "DELETE" });
+  },
+  clearBase(ownerId: number): Promise<{ removed: number }> {
+    return request<{ removed: number }>(`/base${qs({ owner_id: ownerId })}`, {
+      method: "DELETE",
+    });
+  },
   saveCallResult(
     contactId: number,
     payload: {
@@ -262,6 +279,14 @@ export const api = {
         ...(deal?.comment !== undefined ? { deal_comment: deal.comment } : {}),
       }),
     );
+  },
+  deleteLead(id: number): Promise<{ removed: number }> {
+    return request<{ removed: number }>(`/leads/${id}`, { method: "DELETE" });
+  },
+  clearLeads(ownerId: number): Promise<{ removed: number }> {
+    return request<{ removed: number }>(`/leads${qs({ owner_id: ownerId })}`, {
+      method: "DELETE",
+    });
   },
 
   // ── Пользователи (ADMIN) ───────────────────────────────────

@@ -27,6 +27,22 @@ class PhoneContactListOut(BaseModel):
     pages: int = 1
 
 
+class BaseManagerOut(BaseModel):
+    manager: UserBrief
+    count: int = 0
+    blocked: bool = False
+    last_created_at: UtcDateTime | None = None
+
+
+class AdminBaseOut(BaseModel):
+    total: int = 0
+    managers: list[BaseManagerOut] = Field(default_factory=list)
+
+
+class RemovedOut(BaseModel):
+    removed: int = 0
+
+
 class CallResultIn(BaseModel):
     result: CallResult
     business_name: str | None = Field(default=None, max_length=160)

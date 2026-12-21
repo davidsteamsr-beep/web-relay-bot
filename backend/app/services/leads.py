@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from decimal import Decimal
 
-from sqlalchemy import case, func, select
+from sqlalchemy import case, delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -27,7 +27,9 @@ from app.db.enums import ActionType, CallResult, LeadStatus, Messenger, Role
 from app.db.models import Lead, ManagerPlan, PhoneContact, SendSession, User, utcnow
 from app.schemas.common import UserBrief
 from app.schemas.leads import (
+    AdminBaseOut,
     AdminLeadStatsOut,
+    BaseManagerOut,
     CallResultIn,
     LeadCounts,
     LeadListOut,
@@ -232,6 +234,133 @@ async def assign_contacts(
 
 async def remove_contact(session: AsyncSession, contact: PhoneContact) -> None:
     await session.delete(contact)
+
+
+async def admin_base(session: AsyncSession) -> AdminBaseOut:
+    """Сводка баз по менеджерам: сколько номеров ждёт звонка."""
+    managers = (
+        await session.scalars(
+            select(User)
+            .where(User.role == Role.MANAGER)
+            .order_by(
+                User.is_blocked.asc(),
+                User.first_name.asc().nullslast(),
+                User.username.asc().nullslast(),
+                User.id.asc(),
+            )
+        )
+    ).all()
+    if not managers:
+        return AdminBaseOut()
+    rows = (
+        await session.execute(
+            select(
+                PhoneContact.owner_id,
+                func.count(PhoneContact.id),
+                func.max(PhoneContact.created_at),
+            )
+            .where(PhoneContact.owner_id.in_([manager.id for manager in managers]))
+            .group_by(PhoneContact.owner_id)
+        )
+    ).all()
+    by_owner = {int(row[0]): (int(row[1]), row[2]) for row in rows}
+    items = [
+        BaseManagerOut(
+            manager=UserBrief.model_validate(manager),
+            count=by_owner.get(manager.id, (0, None))[0],
+            blocked=manager.is_blocked,
+            last_created_at=by_owner.get(manager.id, (0, None))[1],
+        )
+        for manager in managers
+    ]
+    items.sort(key=lambda item: (-item.count, item.blocked, item.manager.id))
+    return AdminBaseOut(total=sum(item.count for item in items), managers=items)
+
+
+async def delete_contact(session: AsyncSession, *, actor: User, contact: PhoneContact) -> None:
+    """Админ убирает один номер из базы менеджера."""
+    details = {
+        "contact_id": contact.id,
+        "owner_id": contact.owner_id,
+        "phone": contact.phone,
+        "business_name": contact.business_name,
+    }
+    await session.delete(contact)
+    await session.flush()
+    await log_activity(session, actor.id, ActionType.BASE_CONTACT_DELETED, details)
+    logger.info(
+        "Админ %s удалил номер #%s из базы менеджера %s",
+        actor.id,
+        details["contact_id"],
+        details["owner_id"],
+    )
+
+
+async def clear_contacts(session: AsyncSession, *, actor: User, manager: User) -> int:
+    """Админ очищает всю базу менеджера."""
+    result = await session.execute(delete(PhoneContact).where(PhoneContact.owner_id == manager.id))
+    removed = int(result.rowcount or 0)
+    await log_activity(
+        session,
+        actor.id,
+        ActionType.BASE_CLEARED,
+        {"manager_id": manager.id, "manager": _display_name(manager), "removed": removed},
+    )
+    logger.info("Админ %s очистил базу менеджера %s: %s номеров", actor.id, manager.id, removed)
+    return removed
+
+
+async def delete_lead(session: AsyncSession, *, actor: User, lead: Lead) -> None:
+    """Админ удаляет один лид со всеми статусами и суммой сделки."""
+    details = {
+        "lead_id": lead.id,
+        "owner_id": lead.owner_id,
+        "business_name": lead.business_name,
+        "phone": lead.phone,
+        "status": lead.status.value,
+        "deal_amount": float(lead.deal_amount) if lead.deal_amount is not None else None,
+        "admin_id": actor.id,
+    }
+    await session.delete(lead)
+    await session.flush()
+    await log_activity(session, actor.id, ActionType.LEAD_DELETED, details)
+    logger.info(
+        "Админ %s удалил лид #%s менеджера %s",
+        actor.id,
+        details["lead_id"],
+        details["owner_id"],
+    )
+
+
+async def clear_leads(
+    session: AsyncSession,
+    *,
+    actor: User,
+    manager: User,
+    status_filter: LeadStatus | None = None,
+    since: datetime | None = None,
+) -> int:
+    """Админ удаляет все лиды менеджера, при желании — в рамках статуса и периода."""
+    filters = [Lead.owner_id == manager.id]
+    if status_filter is not None:
+        filters.append(Lead.status == status_filter)
+    if since is not None:
+        filters.append(Lead.created_at >= since)
+    result = await session.execute(delete(Lead).where(*filters))
+    removed = int(result.rowcount or 0)
+    await log_activity(
+        session,
+        actor.id,
+        ActionType.LEADS_CLEARED,
+        {
+            "manager_id": manager.id,
+            "manager": _display_name(manager),
+            "status": status_filter.value if status_filter is not None else None,
+            "removed": removed,
+        },
+    )
+    logger.info("Админ %s удалил %s лидов менеджера %s", actor.id, removed, manager.id)
+    return removed
 
 
 async def list_contacts(

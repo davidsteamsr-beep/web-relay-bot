@@ -10,6 +10,7 @@ import {
   Phone,
   PhoneMissed,
   Target,
+  Trash2,
   UserRound,
   XCircle,
   type LucideIcon,
@@ -25,6 +26,7 @@ import {
   ListSkeleton,
   LoadMore,
   PageHeader,
+  ConfirmSheet,
   SectionHeader,
   Segmented,
   Sheet,
@@ -38,6 +40,7 @@ import {
   formatDate,
   formatMoney,
   formatPhone,
+  plural,
   relativeTime,
   truncate,
 } from "../../lib/format";
@@ -195,6 +198,8 @@ function LeadRow({
   onChangeStatus,
   savingStatus,
   onOpenDealForm,
+  onDelete,
+  deleting,
 }: {
   lead: Lead;
   expanded: boolean;
@@ -202,6 +207,8 @@ function LeadRow({
   onChangeStatus: (status: LeadStatus) => void;
   savingStatus: LeadStatus | null;
   onOpenDealForm: () => void;
+  onDelete: () => void;
+  deleting: boolean;
 }) {
   const meta = STATUS_META[lead.status];
   const result = RESULT_META[lead.result];
@@ -340,7 +347,8 @@ function LeadRow({
                   >
                     <Pencil className="h-3.5 w-3.5" strokeWidth={2} />
                     Изменить сумму
-                  </button>                </div>
+                  </button>
+                </div>
               ) : null}
 
               <div>
@@ -385,6 +393,19 @@ function LeadRow({
                   Для «Успешного» нужна сумма заказа — с неё менеджеру считается комиссия 25%.
                 </p>
               </div>
+
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => {
+                  haptic("light");
+                  onDelete();
+                }}
+                className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#ff453a]/10 px-3 py-2.5 text-[12.5px] font-semibold text-[#ff6961] transition active:bg-[#ff453a]/20 disabled:opacity-60"
+              >
+                <Trash2 className="h-3.5 w-3.5" strokeWidth={2.2} />
+                {deleting ? "Удаляем…" : "Удалить лид"}
+              </button>
             </div>
           </motion.div>
         ) : null}
@@ -414,6 +435,14 @@ export function AdminLeads() {
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [dealLead, setDealLead] = useState<Lead | null>(null);
   const [saving, setSaving] = useState<{ leadId: number; status: LeadStatus } | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [clearOpen, setClearOpen] = useState(false);
+  const [clearing, setClearing] = useState(false);
+
+  const managerName = useMemo(
+    () => displayName(managers.find((item) => item.id === managerId) ?? null),
+    [managerId, managers],
+  );
 
   useEffect(() => {
     api
@@ -517,6 +546,42 @@ export function AdminLeads() {
     }
   };
 
+  const removeLead = async (lead: Lead) => {
+    if (deletingId !== null) return;
+    setDeletingId(lead.id);
+    try {
+      await api.deleteLead(lead.id);
+      haptic("success");
+      setExpandedId(null);
+      toast.success("Лид удалён", lead.business_name);
+      setReload((value) => value + 1);
+    } catch (reason) {
+      toast.error("Не удалось удалить лид", extractErrorMessage(reason));
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const clearAllLeads = async () => {
+    if (managerId === null || clearing) return;
+    setClearing(true);
+    try {
+      const response = await api.clearLeads(managerId);
+      haptic("success");
+      setClearOpen(false);
+      setExpandedId(null);
+      toast.success(
+        "Лиды удалены",
+        `${managerName} · ${plural(response.removed, "лид", "лида", "лидов")}`,
+      );
+      setReload((value) => value + 1);
+    } catch (reason) {
+      toast.error("Не удалось удалить лиды", extractErrorMessage(reason));
+    } finally {
+      setClearing(false);
+    }
+  };
+
   const emptyMeta = useMemo(() => {
     if (status === "REVIEW") {
       return {
@@ -565,13 +630,26 @@ export function AdminLeads() {
           title="Менеджер"
           action={
             managerId !== null ? (
-              <button
-                type="button"
-                onClick={() => setManagerId(null)}
-                className="text-[12px] font-medium text-chrome-500 transition active:text-white"
-              >
-                Сбросить
-              </button>
+              <div className="flex items-center gap-3.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptic("light");
+                    setClearOpen(true);
+                  }}
+                  className="flex items-center gap-1 text-[12px] font-medium text-[#ff6961] transition active:text-[#ff8f89]"
+                >
+                  <Trash2 className="h-3.5 w-3.5" strokeWidth={2.2} />
+                  Удалить все
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setManagerId(null)}
+                  className="text-[12px] font-medium text-chrome-500 transition active:text-white"
+                >
+                  Сбросить
+                </button>
+              </div>
             ) : undefined
           }
         />
@@ -611,6 +689,8 @@ export function AdminLeads() {
                 onChangeStatus={(next) => void changeStatus(lead, next)}
                 savingStatus={saving?.leadId === lead.id ? saving.status : null}
                 onOpenDealForm={() => setDealLead(lead)}
+                onDelete={() => void removeLead(lead)}
+                deleting={deletingId === lead.id}
               />
             ))}
             {error ? (
@@ -634,6 +714,20 @@ export function AdminLeads() {
           setDealLead(null);
         }}
         onSubmit={(amount, comment) => void submitDeal(amount, comment)}
+      />
+
+      <ConfirmSheet
+        open={clearOpen}
+        onClose={() => {
+          if (clearing) return;
+          setClearOpen(false);
+        }}
+        onConfirm={() => void clearAllLeads()}
+        title="Удалить все лиды?"
+        message={`Все лиды менеджера ${managerName} исчезнут без возможности восстановления.`}
+        confirmLabel="Удалить все"
+        loading={clearing}
+        danger
       />
     </div>
   );

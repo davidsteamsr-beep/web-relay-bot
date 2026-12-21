@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { ArrowUpRight, BarChart3, Images, Link2, Target, Users } from "lucide-react";
+import { ArrowUpRight, BarChart3, Images, Link2, Phone, Target, Users } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   ErrorState,
@@ -167,6 +167,20 @@ export function AdminDashboard() {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[15px] font-semibold text-white">Лиды</span>
                   <span className="block truncate text-[12px] text-chrome-500">Звонки и статусы</span>
+                </span>
+                <ArrowUpRight className="h-4 w-4 shrink-0 text-chrome-600" />
+              </Link>
+              <div className="hairline ml-16" />
+              <Link
+                to="/bases"
+                className="flex items-center gap-3 px-4 py-3.5 transition active:bg-white/[0.04]"
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/[0.07]">
+                  <Phone className="h-[17px] w-[17px] text-chrome-100" strokeWidth={1.9} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] font-semibold text-white">Базы</span>
+                  <span className="block truncate text-[12px] text-chrome-500">Номера на обзвон</span>
                 </span>
                 <ArrowUpRight className="h-4 w-4 shrink-0 text-chrome-600" />
               </Link>

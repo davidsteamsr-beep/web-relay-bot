@@ -272,6 +272,18 @@ export interface PhoneContactList {
   pages: number;
 }
 
+export interface BaseManagerEntry {
+  manager: UserBrief;
+  count: number;
+  blocked: boolean;
+  last_created_at: string | null;
+}
+
+export interface AdminBase {
+  total: number;
+  managers: BaseManagerEntry[];
+}
+
 export interface Lead {
   id: number;
   business_name: string;

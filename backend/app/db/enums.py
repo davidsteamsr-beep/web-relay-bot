@@ -120,6 +120,10 @@ class ActionType:
     SEND_SESSION_STARTED = "SEND_SESSION_STARTED"
     REFERRAL_DETACHED = "REFERRAL_DETACHED"
     PLAN_UPDATED = "PLAN_UPDATED"
+    BASE_CONTACT_DELETED = "BASE_CONTACT_DELETED"
+    BASE_CLEARED = "BASE_CLEARED"
+    LEAD_DELETED = "LEAD_DELETED"
+    LEADS_CLEARED = "LEADS_CLEARED"
 
 
 ACTION_TITLES: dict[str, str] = {
@@ -146,4 +150,8 @@ ACTION_TITLES: dict[str, str] = {
     ActionType.SEND_SESSION_STARTED: "Старт выдачи базы",
     ActionType.REFERRAL_DETACHED: "Отвязка реферала",
     ActionType.PLAN_UPDATED: "Изменение плана менеджера",
+    ActionType.BASE_CONTACT_DELETED: "Номер удалён из базы",
+    ActionType.BASE_CLEARED: "База менеджера очищена",
+    ActionType.LEAD_DELETED: "Лид удалён",
+    ActionType.LEADS_CLEARED: "Лиды менеджера удалены",
 }

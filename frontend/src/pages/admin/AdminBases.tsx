@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Avatar,
   Button,
+  ConfirmSheet,
   EmptyState,
   ErrorState,
   ListSkeleton,
@@ -11,7 +12,6 @@ import {
   Sheet,
 } from "../../components/ui";
 import { api, extractErrorMessage } from "../../lib/api";
-import { cn } from "../../lib/cn";
 import { displayName, formatNumber, formatPhone, plural, relativeTime } from "../../lib/format";
 import { haptic } from "../../lib/telegram";
 import type { BaseManagerEntry, PhoneContact } from "../../lib/types";
@@ -22,8 +22,9 @@ const PAGE_SIZE = 20;
 
 export function AdminBases() {
   const toast = useToast();
-  const { data, loading, error, refresh } = useApi(() => api.baseSummary(), []);
+  const { data, loading, error, refresh, setData } = useApi(() => api.baseSummary(), []);
   const [active, setActive] = useState<BaseManagerEntry | null>(null);
+  const [clearTarget, setClearTarget] = useState<BaseManagerEntry | null>(null);
   const [items, setItems] = useState<PhoneContact[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -103,18 +104,34 @@ export function AdminBases() {
     }
   };
 
-  const clearBase = async () => {
-    if (!active || clearing) return;
+  const clearBase = async (entry: BaseManagerEntry) => {
+    if (clearing) return;
     setClearing(true);
     try {
-      const response = await api.clearBase(active.manager.id);
+      const response = await api.clearBase(entry.manager.id);
       haptic("success");
-      setItems([]);
-      setTotal(0);
+      if (active?.manager.id === entry.manager.id) {
+        setItems([]);
+        setTotal(0);
+      }
       setConfirming(false);
+      setClearTarget(null);
+      setData((previous) =>
+        previous
+          ? {
+              ...previous,
+              total: Math.max(0, previous.total - response.removed),
+              managers: previous.managers.map((item) =>
+                item.manager.id === entry.manager.id
+                  ? { ...item, count: 0, last_created_at: null }
+                  : item,
+              ),
+            }
+          : previous,
+      );
       toast.success(
-        "База очищена",
-        `${displayName(active.manager)} · ${plural(
+        "База удалена",
+        `${displayName(entry.manager)} · ${plural(
           response.removed,
           "номер",
           "номера",
@@ -123,7 +140,7 @@ export function AdminBases() {
       );
       refresh();
     } catch (reason) {
-      toast.error("Не удалось очистить базу", extractErrorMessage(reason));
+      toast.error("Не удалось удалить базу", extractErrorMessage(reason));
     } finally {
       setClearing(false);
     }
@@ -179,40 +196,50 @@ export function AdminBases() {
               />
             ) : (
               managers.map((entry) => (
-                <button
-                  key={entry.manager.id}
-                  type="button"
-                  onClick={() => {
-                    haptic("light");
-                    setActive(entry);
-                  }}
-                  className="liquid-card flex w-full items-center gap-3 p-4 text-left transition active:bg-white/[0.03]"
-                >
-                  <Avatar user={entry.manager} size="sm" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[15px] font-semibold tracking-[-0.015em] text-white">
-                      {displayName(entry.manager)}
-                    </p>
-                    <p className="mt-0.5 truncate text-[12px] text-chrome-500">
-                      {entry.blocked ? "заблокирован · " : ""}
-                      {entry.count > 0
-                        ? `${plural(entry.count, "номер", "номера", "номеров")} · последний ${relativeTime(
-                            entry.last_created_at,
-                          )}`
-                        : "база пуста"}
-                    </p>
-                  </div>
-                  <span
-                    className={cn(
-                      "shrink-0 rounded-full px-2.5 py-1 text-[11.5px] font-semibold tabular-nums",
-                      entry.count > 0
-                        ? "bg-white/[0.1] text-white"
-                        : "bg-white/[0.04] text-chrome-600",
-                    )}
+                <div key={entry.manager.id} className="liquid-card flex items-center gap-2 p-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      haptic("light");
+                      setActive(entry);
+                    }}
+                    className="flex min-w-0 flex-1 items-center gap-3 rounded-xl p-1 text-left transition active:bg-white/[0.03]"
                   >
-                    {formatNumber(entry.count)}
-                  </span>
-                </button>
+                    <Avatar user={entry.manager} size="sm" />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[15px] font-semibold tracking-[-0.015em] text-white">
+                        {displayName(entry.manager)}
+                      </p>
+                      <p className="mt-0.5 truncate text-[12px] text-chrome-500">
+                        {entry.blocked ? "заблокирован · " : ""}
+                        {entry.count > 0
+                          ? `${plural(entry.count, "номер", "номера", "номеров")} · последний ${relativeTime(
+                              entry.last_created_at,
+                            )}`
+                          : "база пуста"}
+                      </p>
+                    </div>
+                  </button>
+
+                  {entry.count > 0 ? (
+                    <button
+                      type="button"
+                      aria-label={`Удалить базу ${displayName(entry.manager)}`}
+                      disabled={clearing}
+                      onClick={() => {
+                        haptic("light");
+                        setClearTarget(entry);
+                      }}
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-chrome-400 transition active:bg-[#ff453a]/15 active:text-[#ff6961] disabled:opacity-50"
+                    >
+                      <Trash2 className="h-[17px] w-[17px]" strokeWidth={2} />
+                    </button>
+                  ) : (
+                    <span className="shrink-0 rounded-full bg-white/[0.04] px-2.5 py-1 text-[11.5px] font-semibold tabular-nums text-chrome-600">
+                      0
+                    </span>
+                  )}
+                </div>
               ))
             )}
           </div>
@@ -238,7 +265,7 @@ export function AdminBases() {
                 <Button variant="ghost" full disabled={clearing} onClick={() => setConfirming(false)}>
                   Отмена
                 </Button>
-                <Button variant="danger" full loading={clearing} onClick={() => void clearBase()}>
+                <Button variant="danger" full loading={clearing} onClick={() => void clearBase(active)}>
                   Удалить {formatNumber(total)}
                 </Button>
               </div>
@@ -262,8 +289,8 @@ export function AdminBases() {
           <div className="space-y-2">
             {confirming ? (
               <p className="rounded-xl bg-[#ff453a]/10 px-3.5 py-3 text-[12.5px] leading-snug text-[#ff9f9a]">
-                Все {formatNumber(total)} номеров исчезнут из базы {displayName(active.manager)}.
-                Отменить это не получится.
+                Удаляем {plural(total, "номер", "номера", "номеров")} из базы{" "}
+                {displayName(active.manager)} — восстановить не получится.
               </p>
             ) : null}
 
@@ -317,6 +344,31 @@ export function AdminBases() {
           </div>
         ) : null}
       </Sheet>
+
+      <ConfirmSheet
+        open={clearTarget !== null}
+        onClose={() => {
+          if (clearing) return;
+          setClearTarget(null);
+        }}
+        onConfirm={() => {
+          if (clearTarget) void clearBase(clearTarget);
+        }}
+        title="Удалить базу?"
+        message={
+          clearTarget
+            ? `База ${displayName(clearTarget.manager)}: будет удалено ${plural(
+                clearTarget.count,
+                "номер",
+                "номера",
+                "номеров",
+              )}. Восстановить не получится.`
+            : ""
+        }
+        confirmLabel="Удалить базу"
+        loading={clearing}
+        danger
+      />
     </div>
   );
 }

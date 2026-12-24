@@ -374,6 +374,7 @@ export function MetricRow({
 export function MetricRail({
   items,
   className,
+  variant = "default",
 }: {
   items: Array<{
     label: string;
@@ -383,27 +384,73 @@ export function MetricRail({
     onClick?: () => void;
   }>;
   className?: string;
+  variant?: "default" | "thermal";
 }) {
+  const thermal = variant === "thermal";
   return (
-    <div className={cn("liquid-card grid grid-cols-2 overflow-hidden p-0", className)}>
+    <div
+      className={cn(
+        "grid grid-cols-2 overflow-hidden p-0",
+        thermal ? "thermal-card" : "liquid-card",
+        className,
+      )}
+    >
       {items.map((item, index) => {
         const Icon = item.icon;
         const body = (
           <>
             <div className="flex items-center gap-1.5">
-              <span className="truncate text-[12px] font-medium text-chrome-500">{item.label}</span>
-              {Icon ? <Icon className="h-3.5 w-3.5 shrink-0 text-chrome-700" strokeWidth={1.9} /> : null}
+              <span
+                className={cn(
+                  "truncate",
+                  thermal
+                    ? "text-[13px] font-semibold text-[#f0dcc9]"
+                    : "text-[12px] font-medium text-chrome-500",
+                )}
+              >
+                {item.label}
+              </span>
+              {Icon ? (
+                <Icon
+                  className={cn(
+                    "h-3.5 w-3.5 shrink-0",
+                    thermal ? "text-[#ff6a2c]" : "text-chrome-700",
+                  )}
+                  strokeWidth={1.9}
+                />
+              ) : null}
             </div>
-            <p className="stat-value mt-1.5 text-[22px] leading-none">{item.value}</p>
+            <p
+              className={cn(
+                "mt-1.5 leading-none",
+                thermal ? "thermal-stat text-[26px]" : "stat-value text-[22px]",
+              )}
+            >
+              {item.value}
+            </p>
             {item.hint ? (
-              <p className="mt-1 truncate text-[11.5px] leading-snug text-chrome-600">{item.hint}</p>
+              <p
+                className={cn(
+                  "mt-1 truncate text-[11.5px] leading-snug",
+                  thermal ? "text-[#b98a75]" : "text-chrome-600",
+                )}
+              >
+                {item.hint}
+              </p>
             ) : null}
           </>
         );
         const shared = cn(
           "px-4 py-3.5 text-left",
-          index > 1 && "border-t border-white/[0.06]",
-          index % 2 === 1 && "border-l border-white/[0.06]",
+          thermal
+            ? cn(
+                index > 1 && "border-t border-[#ff5a24]/25",
+                index % 2 === 1 && "border-l border-[#ff5a24]/25",
+              )
+            : cn(
+                index > 1 && "border-t border-white/[0.06]",
+                index % 2 === 1 && "border-l border-white/[0.06]",
+              ),
         );
 
         return item.onClick ? (
@@ -414,7 +461,11 @@ export function MetricRail({
               haptic("light");
               item.onClick?.();
             }}
-            className={cn(shared, "transition active:bg-white/[0.04]")}
+            className={cn(
+              shared,
+              "transition",
+              thermal ? "active:bg-[rgba(255,80,30,0.08)]" : "active:bg-white/[0.04]",
+            )}
           >
             {body}
           </button>

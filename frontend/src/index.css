@@ -250,11 +250,11 @@
      поэтому под ним ничего не «прыгает», а поверх — затемнение. */
   .app-header-video {
     position: fixed;
-    top: 0;
+    top: -26px;
     right: 0;
     left: 0;
     z-index: 0;
-    height: clamp(200px, 34vh, 320px);
+    height: clamp(226px, 37vh, 346px);
     overflow: hidden;
     background: #000;
     pointer-events: none;

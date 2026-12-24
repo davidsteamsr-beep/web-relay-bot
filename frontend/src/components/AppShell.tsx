@@ -8,6 +8,9 @@ import { HeaderVideo } from "./HeaderVideo";
 import { TabBar } from "./TabBar";
 import { Avatar } from "./ui";
 
+/** Мягкий разгон: сначала почти незаметно, к концу — уверенно. */
+const GLIDE = [0.16, 1, 0.3, 1] as const;
+
 export function AppShell({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const location = useLocation();
@@ -24,7 +27,12 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="relative min-h-[100dvh]">
       <Background />
       <HeaderVideo />
-      <div className="relative z-10 mx-auto w-full max-w-[430px] px-4 pb-[calc(104px+env(safe-area-inset-bottom))] pt-[calc(env(safe-area-inset-top)+10px)]">
+      <motion.div
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.6, ease: GLIDE }}
+        className="relative z-10 mx-auto w-full max-w-[430px] px-4 pb-[calc(104px+env(safe-area-inset-bottom))] pt-[calc(env(safe-area-inset-top)+10px)]"
+      >
         <header
           className={`flex items-start gap-3 ${isHome ? "justify-between" : "justify-end"}`}
         >
@@ -47,18 +55,18 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         {isHome ? <div className="hairline-dotted mb-4 mt-3.5" /> : null}
 
-        <AnimatePresence mode="wait" initial={false}>
+        <AnimatePresence mode="popLayout" initial={false}>
           <motion.main
             key={location.pathname}
-            initial={{ opacity: 0, y: 8 }}
+            initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            exit={{ opacity: 0, scale: 0.992, transition: { duration: 0.22, ease: "easeIn" } }}
+            transition={{ duration: 0.46, ease: GLIDE }}
           >
             {children}
           </motion.main>
         </AnimatePresence>
-      </div>
+      </motion.div>
       <TabBar role={user.role} />
     </div>
   );

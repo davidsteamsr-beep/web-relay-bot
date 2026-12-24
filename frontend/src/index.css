@@ -348,23 +348,65 @@
   }
 
   /* Знак: готовая белая плашка на прозрачном фоне. */
+  .gate-lockup {
+    position: relative;
+    display: inline-flex;
+  }
+
+  .gate-halo {
+    position: absolute;
+    inset: -55% -30%;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(255, 255, 255, 0.18), transparent 72%);
+    filter: blur(26px);
+    pointer-events: none;
+  }
+
+  .gate-beam {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 46%;
+    height: 2px;
+    margin-top: -1px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.9), transparent);
+    filter: blur(5px);
+    pointer-events: none;
+  }
+
+  /* Кольцо, которое расходится от знака и растворяется. */
+  .gate-ring {
+    position: absolute;
+    inset: -34% -14%;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 999px;
+    pointer-events: none;
+  }
+
   .gate-logo {
     display: block;
+    position: relative;
     width: clamp(160px, 44vw, 210px);
     height: auto;
-    filter: drop-shadow(0 0 34px rgba(255, 255, 255, 0.1));
     user-select: none;
     -webkit-user-drag: none;
   }
 
   /* Маленький знак внизу: видео без звука, постер — на время загрузки. */
-  .gate-mark {
+  .gate-mark-wrap {
     position: absolute;
+    right: 0;
     bottom: calc(clamp(64px, 10vh, 96px) + env(safe-area-inset-bottom));
-    left: 50%;
+    left: 0;
+    display: flex;
+    justify-content: center;
+  }
+
+  .gate-mark {
+    position: relative;
     height: clamp(96px, 27vw, 124px);
     width: clamp(96px, 27vw, 124px);
-    transform: translateX(-50%);
   }
 
   .gate-mark__poster,
@@ -384,6 +426,81 @@
   @keyframes gate-mark-in {
     to {
       opacity: 1;
+    }
+  }
+
+  /* Живой сплеш: знак еле дышит, марк плавает — экран не выглядит
+     застывшей картинкой, пока грузится сессия. */
+  @media (prefers-reduced-motion: no-preference) {
+    .gate-lockup {
+      animation: gate-breathe 7.5s ease-in-out 1.8s infinite;
+    }
+
+    .gate-mark-wrap {
+      animation: gate-float 6.5s ease-in-out 2.6s infinite;
+    }
+  }
+
+  @keyframes gate-breathe {
+    0%,
+    100% {
+      transform: scale(1);
+    }
+    50% {
+      transform: scale(1.018);
+    }
+  }
+
+  @keyframes gate-float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-6px);
+    }
+  }
+
+  /* Появление карточек: мягкий подъём, задержка — по порядку в списке.
+     Скелетоны и карточки с собственной анимацией не трогаем. */
+  @media (prefers-reduced-motion: no-preference) {
+    .liquid-card:not(.animate-pulse) {
+      animation: card-rise 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    .liquid-card:nth-child(2) {
+      animation-delay: 0.045s;
+    }
+
+    .liquid-card:nth-child(3) {
+      animation-delay: 0.09s;
+    }
+
+    .liquid-card:nth-child(4) {
+      animation-delay: 0.135s;
+    }
+
+    .liquid-card:nth-child(5) {
+      animation-delay: 0.18s;
+    }
+
+    .liquid-card:nth-child(6) {
+      animation-delay: 0.225s;
+    }
+
+    .liquid-card:nth-child(n + 7) {
+      animation-delay: 0.26s;
+    }
+  }
+
+  @keyframes card-rise {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
     }
   }
 }

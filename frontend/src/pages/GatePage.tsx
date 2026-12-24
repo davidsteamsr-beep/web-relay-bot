@@ -5,9 +5,13 @@ import { Button } from "../components/ui";
 import { haptic } from "../lib/telegram";
 import { useAmbientVideo } from "../lib/useAmbientVideo";
 
+/** Мягкий разгон: сначала почти незаметно, к концу — уверенно. */
+const GLIDE = [0.16, 1, 0.3, 1] as const;
+
 /**
  * Экран входа. Ни фона, ни подписей: по центру знак, внизу маленький
- * моргающий марк. Всё остальное — только если вход не удался.
+ * марк. Появление — световое пятно, расходящееся кольцо, знак выплывает
+ * из размытия, по нему проходит блик, затем проявляется марк.
  */
 export function GatePage({
   error,
@@ -24,22 +28,42 @@ export function GatePage({
   return (
     <div className="gate">
       <div className="gate-center">
-        <motion.img
-          initial={{ opacity: 0, scale: 0.98 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-          src={`${base}logo-web-relay.png`}
-          alt="Web Relay"
-          draggable={false}
-          className="gate-logo"
-        />
+        <div className="gate-lockup">
+          <motion.span
+            className="gate-halo"
+            initial={{ opacity: 0, scale: 0.6 }}
+            animate={{ opacity: [0, 0.7, 0.42], scale: 1 }}
+            transition={{ duration: 1.9, delay: 0.05, times: [0, 0.45, 1], ease: "easeOut" }}
+          />
+          <motion.span
+            className="gate-ring"
+            initial={{ opacity: 0, scale: 0.5 }}
+            animate={{ opacity: [0, 0.55, 0], scale: [0.5, 1.05, 1.35] }}
+            transition={{ duration: 2.2, delay: 0.15, times: [0, 0.35, 1], ease: "easeOut" }}
+          />
+          <motion.img
+            initial={{ opacity: 0, scale: 1.07, filter: "blur(18px)" }}
+            animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
+            transition={{ duration: 1.25, delay: 0.12, ease: GLIDE }}
+            src={`${base}logo-web-relay.png`}
+            alt="Web Relay"
+            draggable={false}
+            className="gate-logo"
+          />
+          <motion.span
+            className="gate-beam"
+            initial={{ x: "-130%", opacity: 0 }}
+            animate={{ x: "230%", opacity: [0, 0.85, 0] }}
+            transition={{ duration: 1.4, delay: 0.7, times: [0, 0.45, 1], ease: "easeInOut" }}
+          />
+        </div>
       </div>
 
       {error ? (
         <motion.div
-          initial={{ opacity: 0, y: 14 }}
+          initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: 0.5, ease: GLIDE }}
           className="gate-error"
         >
           <div className="glass rounded-2xl p-4">
@@ -60,21 +84,29 @@ export function GatePage({
           </div>
         </motion.div>
       ) : (
-        <div className="gate-mark" aria-hidden="true">
-          <img className="gate-mark__poster" src={`${base}gate-mark.jpg`} alt="" draggable={false} />
-          <video
-            ref={videoRef}
-            className="gate-mark__video"
-            src={`${base}gate-mark.mp4`}
-            poster={`${base}gate-mark.jpg`}
-            autoPlay
-            muted
-            loop
-            playsInline
-            preload="auto"
-            disablePictureInPicture
-            tabIndex={-1}
-          />
+        <div className="gate-mark-wrap">
+          <motion.div
+            initial={{ opacity: 0, y: 18, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 1, delay: 1.5, ease: GLIDE }}
+            className="gate-mark"
+            aria-hidden="true"
+          >
+            <img className="gate-mark__poster" src={`${base}gate-mark.jpg`} alt="" draggable={false} />
+            <video
+              ref={videoRef}
+              className="gate-mark__video"
+              src={`${base}gate-mark.mp4`}
+              poster={`${base}gate-mark.jpg`}
+              autoPlay
+              muted
+              loop
+              playsInline
+              preload="auto"
+              disablePictureInPicture
+              tabIndex={-1}
+            />
+          </motion.div>
         </div>
       )}
     </div>

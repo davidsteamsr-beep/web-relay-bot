@@ -1,3 +1,4 @@
+import { motion } from "framer-motion";
 import { NavLink, useLocation } from "react-router-dom";
 import { cn } from "../lib/cn";
 import { haptic } from "../lib/telegram";
@@ -33,15 +34,17 @@ export function TabBar({ role }: { role: Role }) {
               onClick={() => haptic(item.primary ? "medium" : "light")}
               className="flex flex-1 flex-col items-center gap-1 pb-0.5"
             >
-              <span
-                className={cn(
-                  "flex h-[30px] w-[46px] items-center justify-center rounded-full transition-colors duration-200",
-                  active ? "bg-white/[0.09]" : "bg-transparent",
-                )}
-              >
+              <span className="relative flex h-[30px] w-[46px] items-center justify-center rounded-full">
+                {active ? (
+                  <motion.span
+                    layoutId="tab-pill"
+                    className="absolute inset-0 rounded-full bg-white/[0.09]"
+                    transition={{ type: "spring", stiffness: 420, damping: 34, mass: 0.6 }}
+                  />
+                ) : null}
                 <Icon
                   className={cn(
-                    "h-[22px] w-[22px] transition-colors duration-150",
+                    "relative z-10 h-[22px] w-[22px] transition-colors duration-200",
                     active ? "text-white" : "text-chrome-500",
                   )}
                   strokeWidth={active ? 2.1 : 1.8}
@@ -49,7 +52,7 @@ export function TabBar({ role }: { role: Role }) {
               </span>
               <span
                 className={cn(
-                  "text-[10px] font-medium leading-none transition-colors duration-150",
+                  "text-[10px] font-medium leading-none transition-colors duration-200",
                   active ? "text-white" : "text-chrome-500",
                 )}
               >

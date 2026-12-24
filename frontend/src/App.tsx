@@ -1,3 +1,5 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { AnimatePresence, motion, type Variants } from "framer-motion";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { AppShell } from "./components/AppShell";
 import { useAuth } from "./store/AuthContext";
@@ -23,6 +25,34 @@ import { ManagerHome } from "./pages/manager/ManagerHome";
 import { ManagerBase } from "./pages/manager/ManagerBase";
 import { ManagerLeads } from "./pages/manager/ManagerLeads";
 import { ManagerReferral } from "./pages/manager/ManagerReferral";
+
+/** Сколько сплеш держится на экране, даже если сессия уже поднялась. */
+const SPLASH_MIN_MS = 4200;
+
+/** Мягкий разгон: сначала почти незаметно, к концу — уверенно. */
+const GLIDE = [0.16, 1, 0.3, 1] as const;
+
+/* Сплеш уходит медленно и чуть наезжает на камеру, приложение
+   проявляется следом — получается смена плана, а не склейка. */
+const gateScreen: Variants = {
+  initial: { opacity: 1 },
+  animate: { opacity: 1, transition: { duration: 0.3 } },
+  exit: {
+    opacity: 0,
+    scale: 1.05,
+    transition: { duration: 0.85, ease: [0.4, 0, 0.2, 1] },
+  },
+};
+
+const appScreen: Variants = {
+  initial: { opacity: 0, scale: 0.985 },
+  animate: {
+    opacity: 1,
+    scale: 1,
+    transition: { duration: 0.7, delay: 0.14, ease: GLIDE },
+  },
+  exit: { opacity: 0, transition: { duration: 0.3, ease: "easeIn" } },
+};
 
 function AdminRoutes() {
   return (
@@ -72,18 +102,48 @@ function ManagerRoutes() {
 
 export default function App() {
   const { status, user, error, retry } = useAuth();
+  const [booted, setBooted] = useState(false);
 
-  if (status !== "ready" || !user) {
-    return <GatePage error={error} onRetry={retry} />;
-  }
+  useEffect(() => {
+    const timer = window.setTimeout(() => setBooted(true), SPLASH_MIN_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
 
-  if (user.role === "NEW") {
-    return <NewUserGate />;
+  let screen = "gate";
+  let content: ReactNode = <GatePage error={error} onRetry={retry} />;
+
+  if (booted && status === "ready" && user) {
+    if (user.role === "NEW") {
+      screen = "new";
+      content = <NewUserGate />;
+    } else {
+      screen = "app";
+      content = (
+        <AppShell>
+          {user.role === "ADMIN" ? (
+            <AdminRoutes />
+          ) : user.role === "EXECUTOR" ? (
+            <ExecutorRoutes />
+          ) : (
+            <ManagerRoutes />
+          )}
+        </AppShell>
+      );
+    }
   }
 
   return (
-    <AppShell>
-      {user.role === "ADMIN" ? <AdminRoutes /> : user.role === "EXECUTOR" ? <ExecutorRoutes /> : <ManagerRoutes />}
-    </AppShell>
+    <AnimatePresence mode="popLayout" initial={false}>
+      <motion.div
+        key={screen}
+        variants={screen === "gate" ? gateScreen : appScreen}
+        initial="initial"
+        animate="animate"
+        exit="exit"
+        className="w-full min-h-[100dvh]"
+      >
+        {content}
+      </motion.div>
+    </AnimatePresence>
   );
 }

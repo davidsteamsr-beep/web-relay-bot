@@ -393,7 +393,7 @@
     -webkit-user-drag: none;
   }
 
-  /* Маленький знак внизу: видео без звука, постер — на время загрузки. */
+  /* Маленький знак внизу: живой GIF, статичный кадр — на время загрузки. */
   .gate-mark-wrap {
     position: absolute;
     right: 0;
@@ -407,35 +407,15 @@
     position: relative;
     height: clamp(136px, 41vw, 184px);
     width: clamp(136px, 41vw, 184px);
-    perspective: 620px;
   }
 
-  /* Вращение живёт на своём слое: если браузер не дал автоплей и видно
-     только постер, марк всё равно крутится — вокруг вертикальной оси,
-     как в самом ролике. Как только видео пошло, класс снимается и
-     работает собственный луп. */
   .gate-mark__spin {
     position: absolute;
     inset: 0;
   }
 
-  @media (prefers-reduced-motion: no-preference) {
-    .gate-mark__spin--spin {
-      animation: gate-spin 10s linear infinite;
-    }
-  }
-
-  @keyframes gate-spin {
-    from {
-      transform: rotateY(0deg);
-    }
-    to {
-      transform: rotateY(360deg);
-    }
-  }
-
   .gate-mark__poster,
-  .gate-mark__video {
+  .gate-mark__anim {
     position: absolute;
     inset: 0;
     height: 100%;
@@ -443,16 +423,8 @@
     object-fit: contain;
   }
 
-  .gate-mark__video {
-    opacity: 0;
-    animation: gate-mark-in 0.6s ease 0.15s forwards;
-  }
-
-  @keyframes gate-mark-in {
-    to {
-      opacity: 1;
-    }
-  }
+  /* GIF — картинка, а не медиа: автоплей-политика браузера её не трогает,
+     поэтому анимация идёт всегда, даже в режиме энергосбережения. */
 
   /* Живой сплеш: знак еле дышит, марк плавает — экран не выглядит
      застывшей картинкой, пока грузится сессия. */

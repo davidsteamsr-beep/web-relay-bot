@@ -1,18 +1,17 @@
-import { useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { motion } from "framer-motion";
 import { Button } from "../components/ui";
-import { cn } from "../lib/cn";
 import { haptic } from "../lib/telegram";
-import { useAmbientVideo } from "../lib/useAmbientVideo";
 
 /** Мягкий разгон: сначала почти незаметно, к концу — уверенно. */
 const GLIDE = [0.16, 1, 0.3, 1] as const;
 
 /**
  * Экран входа. Ни фона, ни подписей: по центру знак, внизу маленький
- * марк. Появление — световое пятно, расходящееся кольцо, знак выплывает
- * из размытия, по нему проходит блик, затем проявляется марк.
+ * живой марк. Появление — световое пятно, расходящееся кольцо, знак
+ * выплывает из размытия, по нему проходит блик, затем проявляется марк.
+ * Марк — анимированный GIF: это картинка, а не медиа, поэтому браузер
+ * проигрывает его всегда, независимо от политики автоплея.
  */
 export function GatePage({
   error,
@@ -22,10 +21,6 @@ export function GatePage({
   onRetry: () => void;
 }) {
   const base = import.meta.env.BASE_URL;
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [markPlaying, setMarkPlaying] = useState(false);
-
-  useAmbientVideo(videoRef);
 
   return (
     <div className="gate">
@@ -94,22 +89,14 @@ export function GatePage({
             className="gate-mark"
             aria-hidden="true"
           >
-            <div className={cn("gate-mark__spin", !markPlaying && "gate-mark__spin--spin")}>
+            <div className="gate-mark__spin">
               <img className="gate-mark__poster" src={`${base}gate-mark.jpg`} alt="" draggable={false} />
-              <video
-                ref={videoRef}
-                className="gate-mark__video"
-                src={`${base}gate-mark.mp4`}
-                poster={`${base}gate-mark.jpg`}
-                autoPlay
-                muted
-                loop
-                playsInline
-                preload="auto"
-                disablePictureInPicture
-                tabIndex={-1}
-                onPlaying={() => setMarkPlaying(true)}
-                onPause={() => setMarkPlaying(false)}
+              <img
+                className="gate-mark__anim"
+                src={`${base}gate-mark.gif`}
+                alt=""
+                draggable={false}
+                decoding="async"
               />
             </div>
           </motion.div>

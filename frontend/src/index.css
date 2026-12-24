@@ -350,7 +350,7 @@
   /* Знак: готовая белая плашка на прозрачном фоне. */
   .gate-logo {
     display: block;
-    width: clamp(198px, 56vw, 268px);
+    width: clamp(160px, 44vw, 210px);
     height: auto;
     filter: drop-shadow(0 0 34px rgba(255, 255, 255, 0.1));
     user-select: none;

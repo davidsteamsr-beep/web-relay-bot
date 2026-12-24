@@ -4,6 +4,7 @@ import {
   ChevronDown,
   Handshake,
   PhoneMissed,
+  PhoneOutgoing,
   Target,
   TrendingUp,
   XCircle,
@@ -45,7 +46,7 @@ const PERIODS: Array<{ value: LeadPeriod; label: string }> = [
 ];
 
 const STATUS_META: Record<LeadStatus, { label: string; tone: "warn" | "success" | "danger" | "neutral" }> = {
-  REVIEW: { label: "Проверка", tone: "warn" },
+  REVIEW: { label: "На проверке", tone: "warn" },
   ACTIVE: { label: "Активный", tone: "neutral" },
   CLOSED: { label: "Закрытый", tone: "danger" },
   SUCCESS: { label: "Успешный", tone: "success" },
@@ -54,6 +55,7 @@ const STATUS_META: Record<LeadStatus, { label: string; tone: "warn" | "success" 
 const RESULT_META: Record<CallResult, { label: string; icon: LucideIcon }> = {
   NO_ANSWER: { label: "Не ответил", icon: PhoneMissed },
   REFUSED: { label: "Отказался", icon: XCircle },
+  CALLBACK: { label: "Перезвонить", icon: PhoneOutgoing },
   DEMO: { label: "Демо", icon: Handshake },
 };
 
@@ -268,7 +270,8 @@ function ManagerRow({
           </p>
           <p className="mt-0.5 truncate text-[12px] text-chrome-500">
             {plural(stats.calls, "звонок", "звонка", "звонков")} ·{" "}
-            {formatNumber(stats.demos)} демо
+            {formatNumber(stats.demos)} демо ·{" "}
+            {plural(stats.callbacks, "перезвон", "перезвона", "перезвонов")}
           </p>
         </div>
         <div className="shrink-0 text-right">
@@ -407,7 +410,9 @@ export function AdminLeadStats() {
                   {formatNumber(data.totals.calls)}
                 </p>
                 <p className="mt-2 text-[12.5px] text-chrome-500">
-                  {formatNumber(data.totals.demos)} демо · {plural(data.totals.success, "успешный", "успешных", "успешных")}
+                  {formatNumber(data.totals.demos)} демо ·{" "}
+                  {plural(data.totals.callbacks, "перезвон", "перезвона", "перезвонов")} ·{" "}
+                  {plural(data.totals.success, "успешный", "успешных", "успешных")}
                 </p>
               </div>
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/[0.1] bg-white/[0.05]">

@@ -242,9 +242,10 @@ class PhoneContact(Base):
 class Lead(Base):
     """Результат обзвона номера из базы.
 
-    Менеджер выбирает итог звонка; лид попадает админам со статусом «На проверке».
-    Дальше администратор вручную ставит «Активный», «Закрытый» или «Успешный» —
-    только после этого лид виден менеджеру в разделе «Лиды».
+    Менеджер выбирает итог звонка и обязательно указывает нишу бизнеса.
+    «Не ответил» и «Отказался» сразу уходят в «Закрытые», «Согласился на демо»
+    и «Перезвонить» — в «Активные». Администратор может поправить категорию
+    вручную в разделе «Лиды».
     """
 
     __tablename__ = "leads"
@@ -255,6 +256,7 @@ class Lead(Base):
         ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
     )
     business_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    niche: Mapped[str | None] = mapped_column(String(120), nullable=True)
     phone: Mapped[str] = mapped_column(String(24), nullable=False)
     address: Mapped[str | None] = mapped_column(String(256), nullable=True)
     contact_person: Mapped[str | None] = mapped_column(String(160), nullable=True)
@@ -263,7 +265,7 @@ class Lead(Base):
     messenger: Mapped[Messenger | None] = mapped_column(messenger_column_type(), nullable=True)
     messenger_contact: Mapped[str | None] = mapped_column(String(160), nullable=True)
     status: Mapped[LeadStatus] = mapped_column(
-        lead_status_column_type(), default=LeadStatus.REVIEW, nullable=False
+        lead_status_column_type(), default=LeadStatus.ACTIVE, nullable=False
     )
     deal_amount: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
     deal_comment: Mapped[str | None] = mapped_column(Text, nullable=True)

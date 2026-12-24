@@ -43,8 +43,12 @@ class MediaType(str, Enum):
 class LeadStatus(str, Enum):
     """Статус лида после звонка.
 
-    REVIEW — лид попал к админам и ждёт решения; менеджер его пока не видит.
-    ACTIVE / CLOSED / SUCCESS — статусы, которые администратор выставил вручную.
+    Статус ставится автоматически в момент сохранения итога звонка:
+    «не ответил» и «отказался» сразу уходят в CLOSED, «демо» и «перезвонить» —
+    в ACTIVE. Администратор может поправить статус вручную в разделе «Лиды».
+
+    REVIEW — устаревший статус ручной проверки. Новым лидам больше не
+    выставляется, оставлен только для чтения старых записей.
     """
 
     REVIEW = "REVIEW"
@@ -67,6 +71,7 @@ class CallResult(str, Enum):
 
     NO_ANSWER = "NO_ANSWER"
     REFUSED = "REFUSED"
+    CALLBACK = "CALLBACK"
     DEMO = "DEMO"
 
     @property
@@ -74,6 +79,7 @@ class CallResult(str, Enum):
         return {
             CallResult.NO_ANSWER: "Не ответил",
             CallResult.REFUSED: "Отказался",
+            CallResult.CALLBACK: "Перезвонить",
             CallResult.DEMO: "Согласился на демо",
         }[self]
 

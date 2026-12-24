@@ -5,6 +5,7 @@ import {
   Phone,
   PhoneMissed,
   PhoneOff,
+  PhoneOutgoing,
   XCircle,
   type LucideIcon,
 } from "lucide-react";
@@ -44,23 +45,31 @@ const RESULT_META: Record<
 > = {
   NO_ANSWER: {
     label: "Не ответил",
-    hint: "Позже вернёмся к номеру",
+    hint: "Сразу уйдёт в «Закрытые»",
     icon: PhoneMissed,
     tone: "text-[#ffd60a] bg-[#ffd60a]/10",
   },
   REFUSED: {
     label: "Отказался",
-    hint: "Больше не звоним",
+    hint: "Сразу уйдёт в «Закрытые»",
     icon: XCircle,
     tone: "text-[#ff6961] bg-[#ff453a]/10",
   },
   DEMO: {
     label: "Согласился на демо",
-    hint: "Заполнить карточку лида",
+    hint: "Активный лид — заполнить карточку",
     icon: Handshake,
     tone: "text-[#30d158] bg-[#30d158]/10",
   },
+  CALLBACK: {
+    label: "Перезвонить",
+    hint: "Активный лид — клиент просил позже",
+    icon: PhoneOutgoing,
+    tone: "text-[#0a84ff] bg-[#0a84ff]/12",
+  },
 };
+
+const LEAD_CARD_RESULTS: CallResult[] = ["DEMO", "CALLBACK"];
 
 const MESSENGERS: Array<{ value: Messenger; label: string }> = [
   { value: "MAX", label: "Max" },
@@ -108,6 +117,7 @@ export function ManagerBase() {
   const [result, setResult] = useState<CallResult>("NO_ANSWER");
   const [note, setNote] = useState("");
   const [businessName, setBusinessName] = useState("");
+  const [niche, setNiche] = useState("");
   const [searchPhone, setSearchPhone] = useState("");
   const [messenger, setMessenger] = useState<Messenger | null>(null);
   const [messengerContact, setMessengerContact] = useState("");
@@ -216,8 +226,9 @@ export function ManagerBase() {
     setResult("NO_ANSWER");
     setNote("");
     setBusinessName(resultTarget.business_name);
+    setNiche("");
     setSearchPhone(resultTarget.phone);
-    setMessenger(null);
+    setMessenger("TELEGRAM");
     setMessengerContact("");
     setContactPerson("");
   }, [resultTarget?.id]);
@@ -228,32 +239,42 @@ export function ManagerBase() {
     setResultTarget(null);
   };
 
-  const canSubmitDemo =
+  const needsLeadCard = LEAD_CARD_RESULTS.includes(result);
+  const canSubmitLead =
     businessName.trim().length > 0 &&
-    searchPhone.trim().length > 0 &&
-    messenger !== null &&
-    messengerContact.trim().length > 0;
+    niche.trim().length > 0 &&
+    (result !== "DEMO" ||
+      (searchPhone.trim().length > 0 &&
+        messenger !== null &&
+        messengerContact.trim().length > 0));
 
   const submit = async () => {
     if (!resultTarget) return;
-    if (result === "DEMO" && !canSubmitDemo) return;
+    if (needsLeadCard && !canSubmitLead) return;
     setSaving(true);
     try {
-      await api.saveCallResult(resultTarget.id, {
+      const lead = await api.saveCallResult(resultTarget.id, {
         result,
         business_name: businessName.trim() || undefined,
+        niche: needsLeadCard ? niche.trim() || undefined : undefined,
         phone: searchPhone.trim() || undefined,
         note: note.trim() || undefined,
-        contact_person: result === "DEMO" ? contactPerson.trim() || undefined : undefined,
+        contact_person:
+          needsLeadCard && result === "DEMO" ? contactPerson.trim() || undefined : undefined,
         messenger: result === "DEMO" ? messenger ?? undefined : undefined,
-        messenger_contact: result === "DEMO" ? messengerContact.trim() || undefined : undefined,
+        messenger_contact:
+          result === "DEMO" ? messengerContact.trim() || undefined : undefined,
       });
       setItems((prev) => prev.filter((item) => item.id !== resultTarget.id));
       setTotal((value) => Math.max(0, value - 1));
       clearPending();
       setResultTarget(null);
       setNote("");
-      toast.success("Лид создан", "Администратор проверит звонок и поставит статус");
+      setNiche("");
+      toast.success(
+        "Лид сохранён",
+        lead.status === "CLOSED" ? "Ушёл в «Закрытые»" : "Ушёл в «Активные»",
+      );
       haptic("success");
     } catch (reason) {
       toast.error("Не удалось сохранить", extractErrorMessage(reason));
@@ -416,10 +437,10 @@ export function ManagerBase() {
             full
             size="lg"
             loading={saving}
-            disabled={result === "DEMO" && !canSubmitDemo}
+            disabled={needsLeadCard && !canSubmitLead}
             onClick={() => void submit()}
           >
-            {result === "DEMO" ? "Создать лид" : "Сохранить итог"}
+            {needsLeadCard ? "Создать лид" : "Сохранить итог"}
           </Button>
         }
       >
@@ -458,7 +479,7 @@ export function ManagerBase() {
               })}
             </div>
 
-            {result === "DEMO" ? (
+            {needsLeadCard ? (
               <div className="space-y-3.5">
                 <Field label="Название бизнеса">
                   <TextInput
@@ -469,40 +490,55 @@ export function ManagerBase() {
                   />
                 </Field>
                 <Field
-                  label="Телефон, по которому найти бизнес"
-                  hint="По нему администратор найдёт карточку в мессенджере"
+                  label="Ниша бизнеса"
+                  hint="Обязательно: барбершоп, кофейня, автосервис, стоматология…"
                 >
                   <TextInput
-                    value={searchPhone}
-                    onChange={(event) => setSearchPhone(event.target.value)}
-                    inputMode="tel"
-                    placeholder="+7..."
+                    value={niche}
+                    onChange={(event) => setNiche(event.target.value)}
+                    maxLength={120}
+                    placeholder="Ниша"
                   />
                 </Field>
-                <Field label="Мессенджер">
-                  <Segmented
-                    options={MESSENGERS.map((item) => ({ value: item.value, label: item.label }))}
-                    value={messenger ?? "TELEGRAM"}
-                    onChange={(value) => setMessenger(value)}
-                    className="mt-1"
-                  />
-                </Field>
-                <Field label="Контакт в мессенджере" hint="Номер, @username или ссылка">
-                  <TextInput
-                    value={messengerContact}
-                    onChange={(event) => setMessengerContact(event.target.value)}
-                    maxLength={160}
-                    placeholder="@username"
-                  />
-                </Field>
-                <Field label="ЛПР" hint="Необязательно">
-                  <TextInput
-                    value={contactPerson}
-                    onChange={(event) => setContactPerson(event.target.value)}
-                    maxLength={160}
-                    placeholder="Имя и должность"
-                  />
-                </Field>
+                {result === "DEMO" ? (
+                  <>
+                    <Field
+                      label="Телефон, по которому найти бизнес"
+                      hint="По нему администратор найдёт карточку в мессенджере"
+                    >
+                      <TextInput
+                        value={searchPhone}
+                        onChange={(event) => setSearchPhone(event.target.value)}
+                        inputMode="tel"
+                        placeholder="+7..."
+                      />
+                    </Field>
+                    <Field label="Мессенджер">
+                      <Segmented
+                        options={MESSENGERS.map((item) => ({ value: item.value, label: item.label }))}
+                        value={messenger ?? "TELEGRAM"}
+                        onChange={(value) => setMessenger(value)}
+                        className="mt-1"
+                      />
+                    </Field>
+                    <Field label="Контакт в мессенджере" hint="Номер, @username или ссылка">
+                      <TextInput
+                        value={messengerContact}
+                        onChange={(event) => setMessengerContact(event.target.value)}
+                        maxLength={160}
+                        placeholder="@username"
+                      />
+                    </Field>
+                    <Field label="ЛПР" hint="Необязательно">
+                      <TextInput
+                        value={contactPerson}
+                        onChange={(event) => setContactPerson(event.target.value)}
+                        maxLength={160}
+                        placeholder="Имя и должность"
+                      />
+                    </Field>
+                  </>
+                ) : null}
               </div>
             ) : null}
 
@@ -515,16 +551,19 @@ export function ManagerBase() {
                 placeholder={
                   result === "DEMO"
                     ? "О чём договорились"
-                    : result === "REFUSED"
-                      ? "Почему отказался"
-                      : "Когда перезвонить"
+                    : result === "CALLBACK"
+                      ? "Когда перезвонить и о чём договорились"
+                      : result === "REFUSED"
+                        ? "Почему отказался"
+                        : "Когда перезвонить"
                 }
               />
             </Field>
 
             <p className="flex items-center gap-1.5 text-[11.5px] leading-snug text-chrome-600">
               <PhoneOff className="h-3.5 w-3.5 shrink-0" />
-              Номер исчезнет из базы, а лид уйдёт администратору на проверку.
+              «Не ответил» и «Отказался» сразу закрывают лид, «Демо» и «Перезвонить» —
+              активные. Номер исчезает из базы.
             </p>
           </div>
         ) : null}

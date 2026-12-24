@@ -236,6 +236,7 @@ export const api = {
     payload: {
       result: CallResult;
       business_name?: string;
+      niche?: string;
       phone?: string;
       note?: string;
       contact_person?: string;
@@ -247,6 +248,7 @@ export const api = {
   },
   leads(params: {
     status?: LeadStatus;
+    result?: CallResult;
     owner_id?: number;
     period?: LeadPeriod;
     page?: number;
@@ -269,12 +271,13 @@ export const api = {
   setLeadStatus(
     id: number,
     status: LeadStatus,
-    deal?: { amount?: number; comment?: string },
+    deal?: { amount?: number; comment?: string; result?: CallResult },
   ): Promise<Lead> {
     return request<Lead>(
       `/leads/${id}/status`,
       jsonInit("PATCH", {
         status,
+        ...(deal?.result ? { result: deal.result } : {}),
         ...(deal?.amount != null ? { deal_amount: deal.amount } : {}),
         ...(deal?.comment !== undefined ? { deal_comment: deal.comment } : {}),
       }),

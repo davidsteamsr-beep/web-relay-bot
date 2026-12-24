@@ -9,6 +9,8 @@ import {
   Pencil,
   Phone,
   PhoneMissed,
+  PhoneOutgoing,
+  Tag,
   Target,
   Trash2,
   UserRound,
@@ -49,7 +51,7 @@ import type { CallResult, Lead, LeadCounts, LeadStatus, UserBrief } from "../../
 import { useToast } from "../../store/ToastContext";
 
 const PAGE_SIZE = 20;
-const STATUSES: Array<LeadStatus | "ALL"> = ["ALL", "REVIEW", "ACTIVE", "CLOSED", "SUCCESS"];
+const STATUSES: Array<LeadStatus | "ALL"> = ["ALL", "ACTIVE", "CLOSED", "SUCCESS"];
 
 type Tone = "warn" | "success" | "danger" | "neutral";
 
@@ -63,10 +65,17 @@ const STATUS_META: Record<LeadStatus, { label: string; short: string; tone: Tone
 const RESULT_META: Record<CallResult, { label: string; icon: LucideIcon }> = {
   NO_ANSWER: { label: "Не ответил", icon: PhoneMissed },
   REFUSED: { label: "Отказался", icon: XCircle },
+  CALLBACK: { label: "Перезвонить", icon: PhoneOutgoing },
   DEMO: { label: "Согласился на демо", icon: Handshake },
 };
 
 const ASSIGNABLE: LeadStatus[] = ["ACTIVE", "CLOSED", "SUCCESS"];
+const GROUPABLE: CallResult[] = ["DEMO", "CALLBACK"];
+const ACTIVE_SUBTABS: Array<{ value: CallResult | null; label: string }> = [
+  { value: null, label: "Все активные" },
+  { value: "DEMO", label: "Демо" },
+  { value: "CALLBACK", label: "Перезвонить" },
+];
 
 function statusCount(counts: LeadCounts, status: LeadStatus | "ALL"): number {
   if (status === "ALL") return counts.review + counts.active + counts.closed + counts.success;
@@ -197,6 +206,8 @@ function LeadRow({
   onToggle,
   onChangeStatus,
   savingStatus,
+  onChangeResult,
+  savingResult,
   onOpenDealForm,
   onDelete,
   deleting,
@@ -206,6 +217,8 @@ function LeadRow({
   onToggle: () => void;
   onChangeStatus: (status: LeadStatus) => void;
   savingStatus: LeadStatus | null;
+  onChangeResult: (result: CallResult) => void;
+  savingResult: CallResult | null;
   onOpenDealForm: () => void;
   onDelete: () => void;
   deleting: boolean;
@@ -282,6 +295,13 @@ function LeadRow({
                 </p>
               ) : null}
 
+              {lead.niche ? (
+                <p className="flex items-start gap-1.5 text-[12.5px] leading-snug text-chrome-400">
+                  <Tag className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+                  <span>Ниша: {lead.niche}</span>
+                </p>
+              ) : null}
+
               {lead.contact_person ? (
                 <p className="flex items-start gap-1.5 text-[12.5px] leading-snug text-chrome-400">
                   <UserRound className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={2} />
@@ -351,6 +371,43 @@ function LeadRow({
                 </div>
               ) : null}
 
+              {lead.status === "ACTIVE" || GROUPABLE.includes(lead.result) ? (
+                <div>
+                  <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-chrome-600">
+                    Подгруппа лида
+                  </p>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {GROUPABLE.map((value) => {
+                      const meta = RESULT_META[value];
+                      const Icon = meta.icon;
+                      const active = lead.result === value;
+                      const saving = savingResult === value;
+                      return (
+                        <button
+                          key={value}
+                          type="button"
+                          disabled={savingResult !== null || active}
+                          onClick={() => onChangeResult(value)}
+                          className={cn(
+                            "flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-[12.5px] font-semibold transition active:scale-[0.98] disabled:opacity-60",
+                            active
+                              ? "bg-white text-black"
+                              : "bg-white/[0.06] text-chrome-300 hover:bg-white/[0.1]",
+                          )}
+                        >
+                          <Icon className="h-3.5 w-3.5" strokeWidth={2} />
+                          {saving ? "…" : meta.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="mt-2 text-[11.5px] leading-snug text-chrome-600">
+                    Подгруппа раскладывает «Активные» на «Демо» и «Перезвонить» — статус лида
+                    при этом не меняется.
+                  </p>
+                </div>
+              ) : null}
+
               <div>
                 <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-chrome-600">
                   Статус лида
@@ -416,7 +473,8 @@ function LeadRow({
 
 export function AdminLeads() {
   const toast = useToast();
-  const [status, setStatus] = useState<LeadStatus | "ALL">("REVIEW");
+  const [status, setStatus] = useState<LeadStatus | "ALL">("ACTIVE");
+  const [resultFilter, setResultFilter] = useState<CallResult | null>(null);
   const [managerId, setManagerId] = useState<number | null>(null);
   const [managers, setManagers] = useState<UserBrief[]>([]);
   const [items, setItems] = useState<Lead[]>([]);
@@ -425,6 +483,8 @@ export function AdminLeads() {
     active: 0,
     closed: 0,
     success: 0,
+    active_demo: 0,
+    active_callback: 0,
   });
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -435,6 +495,9 @@ export function AdminLeads() {
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [dealLead, setDealLead] = useState<Lead | null>(null);
   const [saving, setSaving] = useState<{ leadId: number; status: LeadStatus } | null>(null);
+  const [savingResult, setSavingResult] = useState<{ leadId: number; result: CallResult } | null>(
+    null,
+  );
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [clearOpen, setClearOpen] = useState(false);
   const [clearing, setClearing] = useState(false);
@@ -458,6 +521,7 @@ export function AdminLeads() {
     api
       .leads({
         status: status === "ALL" ? undefined : status,
+        result: resultFilter ?? undefined,
         owner_id: managerId ?? undefined,
         page: 1,
         page_size: PAGE_SIZE,
@@ -478,7 +542,7 @@ export function AdminLeads() {
     return () => {
       cancelled = true;
     };
-  }, [status, managerId, reload]);
+  }, [status, resultFilter, managerId, reload]);
 
   const loadMore = async () => {
     if (loadingMore) return;
@@ -487,6 +551,7 @@ export function AdminLeads() {
       const nextPage = page + 1;
       const response = await api.leads({
         status: status === "ALL" ? undefined : status,
+        result: resultFilter ?? undefined,
         owner_id: managerId ?? undefined,
         page: nextPage,
         page_size: PAGE_SIZE,
@@ -518,6 +583,24 @@ export function AdminLeads() {
       toast.error("Не удалось сменить статус", extractErrorMessage(reason));
     } finally {
       setSaving(null);
+    }
+  };
+
+  const changeResult = async (lead: Lead, next: CallResult) => {
+    if (lead.result === next || savingResult) return;
+    setSavingResult({ leadId: lead.id, result: next });
+    try {
+      const updated = await api.setLeadStatus(lead.id, lead.status, { result: next });
+      haptic("success");
+      toast.success(
+        "Подгруппа обновлена",
+        `${updated.business_name} — ${updated.result_label}`,
+      );
+      setReload((value) => value + 1);
+    } catch (reason) {
+      toast.error("Не удалось изменить итог звонка", extractErrorMessage(reason));
+    } finally {
+      setSavingResult(null);
     }
   };
 
@@ -583,23 +666,35 @@ export function AdminLeads() {
   };
 
   const emptyMeta = useMemo(() => {
-    if (status === "REVIEW") {
+    if (resultFilter === "DEMO") {
       return {
-        title: "Проверять нечего",
-        description: "Результаты звонков менеджеров появятся здесь — поставьте статус вручную.",
+        title: "Демо-лидов нет",
+        description: "Здесь появятся лиды, где менеджер договорился о демонстрации.",
+      };
+    }
+    if (resultFilter === "CALLBACK") {
+      return {
+        title: "Перезвонов нет",
+        description: "Здесь появятся лиды, где клиент просил связаться позже.",
       };
     }
     if (status === "ALL") {
       return {
         title: "Лидов пока нет",
-        description: "Менеджеры создают лиды после звонков по базе.",
+        description: "Менеджеры создают лиды после звонков по базе — статус ставится сразу.",
+      };
+    }
+    if (status === "ACTIVE") {
+      return {
+        title: "Активных лидов нет",
+        description: "Сюда попадают демо и договорённости перезвонить.",
       };
     }
     return {
       title: `${STATUS_META[status].short}: пусто`,
       description: "Здесь появятся лиды, которым вы поставите этот статус.",
     };
-  }, [status]);
+  }, [status, resultFilter]);
 
   const hasMore = items.length < total;
 
@@ -607,7 +702,7 @@ export function AdminLeads() {
     <div>
       <PageHeader
         title="Лиды"
-        subtitle="Проверка звонков и статусы"
+        subtitle="Демо, перезвоны и закрытые — статус ставится сам"
         right={
           <span className="rounded-full bg-white/[0.08] px-3 py-1.5 text-[12px] font-semibold text-chrome-300">
             {statusCount(counts, "ALL")}
@@ -622,8 +717,30 @@ export function AdminLeads() {
           count: statusCount(counts, value),
         }))}
         value={status}
-        onChange={setStatus}
+        onChange={(next) => {
+          setResultFilter(null);
+          setStatus(next);
+        }}
       />
+
+      {status === "ACTIVE" ? (
+        <div className="no-scrollbar mt-2 flex gap-1.5 overflow-x-auto">
+          {ACTIVE_SUBTABS.map((tab) => (
+            <FilterChip
+              key={tab.value ?? "ALL"}
+              active={resultFilter === tab.value}
+              onClick={() => setResultFilter(tab.value)}
+            >
+              {tab.label}
+              {tab.value === "DEMO"
+                ? ` · ${counts.active_demo}`
+                : tab.value === "CALLBACK"
+                  ? ` · ${counts.active_callback}`
+                  : ""}
+            </FilterChip>
+          ))}
+        </div>
+      ) : null}
 
       <section className="mt-4">
         <SectionHeader
@@ -688,6 +805,8 @@ export function AdminLeads() {
                 }
                 onChangeStatus={(next) => void changeStatus(lead, next)}
                 savingStatus={saving?.leadId === lead.id ? saving.status : null}
+                onChangeResult={(next) => void changeResult(lead, next)}
+                savingResult={savingResult?.leadId === lead.id ? savingResult.result : null}
                 onOpenDealForm={() => setDealLead(lead)}
                 onDelete={() => void removeLead(lead)}
                 deleting={deletingId === lead.id}

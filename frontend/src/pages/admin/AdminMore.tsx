@@ -59,7 +59,7 @@ export function AdminMore() {
           </span>
           <span className="flex items-center gap-1.5">
             <span className="h-1.5 w-1.5 rounded-full bg-white/60" />
-            на проверке {formatNumber(data?.totals.leads_review ?? 0)}
+            в работе {formatNumber(data?.totals.leads_active ?? 0)}
           </span>
           <span className="flex items-center gap-1.5">
             <span

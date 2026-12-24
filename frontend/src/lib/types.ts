@@ -176,6 +176,7 @@ export type LeadPeriod = "week" | "month" | "all";
 export interface LeadStatsTotals {
   calls: number;
   demos: number;
+  callbacks: number;
   review: number;
   active: number;
   success: number;
@@ -230,6 +231,7 @@ export interface ManagerLeadStats {
   manager: UserBrief;
   calls: number;
   demos: number;
+  callbacks: number;
   review: number;
   active: number;
   success: number;
@@ -253,7 +255,7 @@ export interface ReferralLink {
 }
 
 export type LeadStatus = "REVIEW" | "ACTIVE" | "SUCCESS" | "CLOSED";
-export type CallResult = "NO_ANSWER" | "REFUSED" | "DEMO";
+export type CallResult = "NO_ANSWER" | "REFUSED" | "CALLBACK" | "DEMO";
 export type Messenger = "MAX" | "TELEGRAM" | "WHATSAPP";
 
 export interface PhoneContact {
@@ -287,6 +289,7 @@ export interface AdminBase {
 export interface Lead {
   id: number;
   business_name: string;
+  niche: string | null;
   phone: string;
   address: string | null;
   contact_person: string | null;
@@ -312,6 +315,8 @@ export interface LeadCounts {
   active: number;
   success: number;
   closed: number;
+  active_demo: number;
+  active_callback: number;
 }
 
 export interface LeadList {

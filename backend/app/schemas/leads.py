@@ -46,6 +46,7 @@ class RemovedOut(BaseModel):
 class CallResultIn(BaseModel):
     result: CallResult
     business_name: str | None = Field(default=None, max_length=160)
+    niche: str | None = Field(default=None, max_length=120)
     phone: str | None = Field(default=None, max_length=24)
     note: str | None = Field(default=None, max_length=1500)
     contact_person: str | None = Field(default=None, max_length=160)
@@ -53,7 +54,11 @@ class CallResultIn(BaseModel):
     messenger_contact: str | None = Field(default=None, max_length=160)
 
     @model_validator(mode="after")
-    def _demo_requires_contact(self) -> "CallResultIn":
+    def _lead_requires_niche(self) -> "CallResultIn":
+        """Ниша обязательна для любого лида, который остаётся в работе."""
+        if self.result in (CallResult.DEMO, CallResult.CALLBACK):
+            if not (self.niche or "").strip():
+                raise ValueError("Укажите нишу бизнеса")
         if self.result is CallResult.DEMO:
             if not (self.phone or "").strip():
                 raise ValueError("Укажите телефон, по которому найти бизнес")
@@ -67,6 +72,7 @@ class CallResultIn(BaseModel):
 class LeadOut(ORMModel):
     id: int
     business_name: str
+    niche: str | None = None
     phone: str
     address: str | None = None
     contact_person: str | None = None
@@ -92,6 +98,8 @@ class LeadCounts(BaseModel):
     active: int = 0
     success: int = 0
     closed: int = 0
+    active_demo: int = 0
+    active_callback: int = 0
 
 
 class LeadListOut(BaseModel):
@@ -105,6 +113,10 @@ class LeadListOut(BaseModel):
 
 class LeadStatusUpdate(BaseModel):
     status: LeadStatus
+    result: CallResult | None = Field(
+        default=None,
+        description="Корректировка итога звонка: перекидывает лид между подгруппами",
+    )
     deal_amount: Decimal | None = Field(
         default=None,
         ge=0,
@@ -129,6 +141,7 @@ LeadPeriod = Literal["week", "month", "all"]
 class LeadStatsTotals(BaseModel):
     calls: int = 0
     demos: int = 0
+    callbacks: int = 0
     review: int = 0
     active: int = 0
     success: int = 0
@@ -156,6 +169,7 @@ class ManagerLeadStats(BaseModel):
     manager: UserBrief
     calls: int = 0
     demos: int = 0
+    callbacks: int = 0
     review: int = 0
     active: int = 0
     success: int = 0

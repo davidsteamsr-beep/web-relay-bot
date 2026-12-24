@@ -1,10 +1,11 @@
 """База номеров и лиды после звонков.
 
 Админ выдаёт номера менеджеру командой /send — они попадают в таблицу
-``phone_contacts``. Менеджер звонит и выбирает итог: не ответил, отказался
-или согласился на демо. Любой итог убирает номер из базы и создаёт лид со
-статусом «На проверке». Дальше администратор вручную ставит «Активный»,
-«Закрытый» или «Успешный» — и только тогда лид виден менеджеру.
+``phone_contacts``. Менеджер звонит, указывает нишу бизнеса и выбирает итог:
+не ответил, отказался, перезвонить или согласился на демо. «Не ответил» и
+«Отказался» сразу закрывают лид, «Перезвонить» и «Демо» попадают в активные —
+администратору не нужно разбирать очередь проверки, но он может поправить
+категорию вручную.
 """
 
 from __future__ import annotations
@@ -51,11 +52,14 @@ logger = logging.getLogger(__name__)
 PHONE_FIELD_RE = re.compile(r"^\s*\+?[\d\s\-()]{9,}\s*$")
 LINE_SPLIT_RE = re.compile(r"\s*[|;\t]\s*")
 MAX_NAME = 160
+MAX_NICHE = 120
 MAX_ADDRESS = 256
 MAX_NOTE = 1500
 MAX_PHONE = 24
 
 MANAGER_VISIBLE_STATUSES = (LeadStatus.ACTIVE, LeadStatus.CLOSED, LeadStatus.SUCCESS)
+# Итоги, которые сразу закрывают лид: админу нечего проверять.
+AUTO_CLOSED_RESULTS = (CallResult.NO_ANSWER, CallResult.REFUSED)
 COMMISSION_PERCENT = Decimal("25")
 MAX_DEAL_COMMENT = 1000
 STATUS_ICONS: dict[LeadStatus, str] = {
@@ -410,6 +414,7 @@ def lead_out(lead: Lead) -> LeadOut:
     return LeadOut(
         id=lead.id,
         business_name=lead.business_name,
+        niche=lead.niche,
         phone=lead.phone,
         address=lead.address,
         contact_person=lead.contact_person,
@@ -438,22 +443,27 @@ async def submit_call_result(
     owner: User,
     payload: CallResultIn,
 ) -> Lead:
-    """Сохраняет итог звонка: убирает номер из базы и создаёт лид на проверку."""
+    """Сохраняет итог звонка: убирает номер из базы и сразу ставит статус лиду.
+
+    «Не ответил» и «Отказался» уходят в «Закрытые», «Перезвонить» и «Демо» —
+    в «Активные». Проверка администратора для этого больше не нужна.
+    """
     result = payload.result
-    phone = normalize_phone(payload.phone) if payload.phone else contact.phone
+    phone = contact.phone
     if result is CallResult.DEMO:
-        phone = phone or contact.phone
-    else:
-        phone = contact.phone
+        phone = normalize_phone(payload.phone) or contact.phone
 
     business_name = _clean(payload.business_name or contact.business_name, MAX_NAME) or contact.business_name
+    niche = _clean(payload.niche or "", MAX_NICHE) or None
     note = (payload.note or "").strip()[:MAX_NOTE] or None
     contact_person = _clean(payload.contact_person or "", MAX_NAME) or None
     messenger_contact = (payload.messenger_contact or "").strip()[:MAX_NAME] or None
+    status = LeadStatus.CLOSED if result in AUTO_CLOSED_RESULTS else LeadStatus.ACTIVE
 
     lead = Lead(
         owner_id=owner.id,
         business_name=business_name,
+        niche=niche,
         phone=phone,
         address=contact.address,
         contact_person=contact_person,
@@ -461,7 +471,9 @@ async def submit_call_result(
         result=result,
         messenger=payload.messenger if result is CallResult.DEMO else None,
         messenger_contact=messenger_contact if result is CallResult.DEMO else None,
-        status=LeadStatus.REVIEW,
+        status=status,
+        status_changed_at=utcnow(),
+        status_changed_by_id=owner.id,
     )
     session.add(lead)
     await session.delete(contact)
@@ -473,15 +485,18 @@ async def submit_call_result(
         {
             "lead_id": lead.id,
             "business_name": lead.business_name,
+            "niche": lead.niche,
             "phone": lead.phone,
             "result": result.value,
+            "status": status.value,
         },
     )
     logger.info(
-        "Лид #%s «%s» создан после звонка (%s), менеджер %s",
+        "Лид #%s «%s» создан после звонка (%s → %s), менеджер %s",
         lead.id,
         lead.business_name,
         result.value,
+        status.value,
         owner.id,
     )
     return lead
@@ -492,6 +507,7 @@ async def list_leads(
     *,
     owner_id: int | None,
     status_filter: LeadStatus | None = None,
+    result_filter: CallResult | None = None,
     manager_view: bool = False,
     page: int = 1,
     page_size: int = 20,
@@ -507,14 +523,23 @@ async def list_leads(
 
     count_filters = list(base_filters)
     count_rows = await session.execute(
-        select(Lead.status, func.count(Lead.id)).where(*count_filters).group_by(Lead.status)
+        select(Lead.status, Lead.result, func.count(Lead.id))
+        .where(*count_filters)
+        .group_by(Lead.status, Lead.result)
     )
-    counts_map = {status: int(count) for status, count in count_rows}
+    counts_map: dict[LeadStatus, int] = {}
+    active_by_result: dict[CallResult, int] = {}
+    for status, result, count in count_rows:
+        counts_map[status] = counts_map.get(status, 0) + int(count)
+        if status == LeadStatus.ACTIVE:
+            active_by_result[result] = active_by_result.get(result, 0) + int(count)
     counts = LeadCounts(
         review=counts_map.get(LeadStatus.REVIEW, 0),
         active=counts_map.get(LeadStatus.ACTIVE, 0),
         success=counts_map.get(LeadStatus.SUCCESS, 0),
         closed=counts_map.get(LeadStatus.CLOSED, 0),
+        active_demo=active_by_result.get(CallResult.DEMO, 0),
+        active_callback=active_by_result.get(CallResult.CALLBACK, 0),
     )
 
     filters = list(base_filters)
@@ -523,6 +548,8 @@ async def list_leads(
             filters.append(Lead.id.is_(None))
         else:
             filters.append(Lead.status == status_filter)
+    if result_filter is not None:
+        filters.append(Lead.result == result_filter)
 
     total = int(await session.scalar(select(func.count(Lead.id)).where(*filters)) or 0)
     stmt = (
@@ -551,13 +578,15 @@ async def set_lead_status(
     lead: Lead,
     admin: User,
     status: LeadStatus,
+    result: CallResult | None = None,
     deal_amount: Decimal | None = None,
     deal_comment: str | None = None,
 ) -> bool:
     """Админ вручную ставит статус лида. Возвращает True, если что-то изменилось.
 
     Для статуса «Успешный» обязательна сумма заказа: с неё менеджеру считается
-    комиссия 25%. Комментарий к сделке необязателен.
+    комиссия 25%. Комментарий к сделке необязателен. Итог звонка можно
+    поправить — так лид переезжает между подгруппами «Демо» и «Перезвонить».
     """
     if status is LeadStatus.REVIEW:
         raise ValueError("Нельзя вернуть лид в «На проверке»")
@@ -574,15 +603,19 @@ async def set_lead_status(
         comment = deal_comment.strip()[:MAX_DEAL_COMMENT] or None
 
     status_changed = lead.status is not status
+    result_changed = result is not None and result is not lead.result
     amounts_changed = amount is not None and amount != lead.deal_amount
     comment_changed = status is LeadStatus.SUCCESS and comment != lead.deal_comment
 
-    if not status_changed and not amounts_changed and not comment_changed:
+    if not status_changed and not result_changed and not amounts_changed and not comment_changed:
         return False
 
     previous = lead.status
     previous_amount = lead.deal_amount
+    previous_result = lead.result
     lead.status = status
+    if result_changed and result is not None:
+        lead.result = result
     if amount is not None:
         lead.deal_amount = amount
     lead.deal_comment = comment
@@ -599,6 +632,8 @@ async def set_lead_status(
             "business_name": lead.business_name,
             "from": previous.value,
             "to": status.value,
+            "result_from": previous_result.value,
+            "result_to": lead.result.value,
             "deal_amount": float(lead.deal_amount) if lead.deal_amount is not None else None,
             "admin_id": admin.id,
         },
@@ -609,13 +644,20 @@ async def set_lead_status(
         if owner is not None and owner.telegram_id is not None:
             await notify_user(
                 owner.telegram_id,
-                build_status_message(lead, status, amount_updated=not status_changed),
+                build_status_message(
+                    lead,
+                    status,
+                    amount_updated=not status_changed,
+                    result_updated=result_changed,
+                ),
             )
     logger.info(
-        "Статус лида #%s: %s -> %s, сумма %s -> %s (админ %s)",
+        "Статус лида #%s: %s -> %s, итог %s -> %s, сумма %s -> %s (админ %s)",
         lead.id,
         previous.value,
         status.value,
+        previous_result.value,
+        lead.result.value,
         previous_amount,
         lead.deal_amount,
         admin.id,
@@ -623,7 +665,13 @@ async def set_lead_status(
     return True
 
 
-def build_status_message(lead: Lead, status: LeadStatus, *, amount_updated: bool = False) -> str:
+def build_status_message(
+    lead: Lead,
+    status: LeadStatus,
+    *,
+    amount_updated: bool = False,
+    result_updated: bool = False,
+) -> str:
     icon = STATUS_ICONS.get(status, "•")
     lines = [
         f"{icon} <b>Статус лида обновлён</b>",
@@ -632,6 +680,8 @@ def build_status_message(lead: Lead, status: LeadStatus, *, amount_updated: bool
         f"📞 {html.escape(lead.phone)}",
         f"Статус: <b>{html.escape(status.title)}</b>",
     ]
+    if result_updated:
+        lines.append(f"Итог звонка: <b>{html.escape(lead.result.title)}</b>")
     if lead.deal_amount is not None and status is LeadStatus.SUCCESS:
         commission = (lead.deal_amount * COMMISSION_PERCENT / Decimal(100)).quantize(Decimal("0.01"))
         lines.append(f"💰 Бизнес заплатил: <b>{_money(lead.deal_amount)}</b>")
@@ -826,12 +876,13 @@ def _lead_row_stats(row: object) -> dict[str, object]:
     return {
         "calls": int(row[1] or 0),
         "demos": int(row[2] or 0),
-        "review": int(row[3] or 0),
-        "active": int(row[4] or 0),
-        "success": int(row[5] or 0),
-        "closed": int(row[6] or 0),
-        "deal_amount": _as_float(row[7]),
-        "last_lead_at": row[8],
+        "callbacks": int(row[3] or 0),
+        "review": int(row[4] or 0),
+        "active": int(row[5] or 0),
+        "success": int(row[6] or 0),
+        "closed": int(row[7] or 0),
+        "deal_amount": _as_float(row[8]),
+        "last_lead_at": row[9],
     }
 
 
@@ -864,6 +915,7 @@ async def admin_lead_stats(
                 Lead.owner_id,
                 func.count(Lead.id),
                 func.coalesce(func.sum(case((Lead.result == CallResult.DEMO, 1), else_=0)), 0),
+                func.coalesce(func.sum(case((Lead.result == CallResult.CALLBACK, 1), else_=0)), 0),
                 func.coalesce(func.sum(case((Lead.status == LeadStatus.REVIEW, 1), else_=0)), 0),
                 func.coalesce(func.sum(case((Lead.status == LeadStatus.ACTIVE, 1), else_=0)), 0),
                 func.coalesce(func.sum(case((Lead.status == LeadStatus.SUCCESS, 1), else_=0)), 0),
@@ -888,13 +940,14 @@ async def admin_lead_stats(
         stats = stats_by_owner.get(manager.id, {})
         calls = int(stats.get("calls", 0))
         demos = int(stats.get("demos", 0))
+        callbacks = int(stats.get("callbacks", 0))
         active = int(stats.get("active", 0))
         success = int(stats.get("success", 0))
         closed = int(stats.get("closed", 0))
         review = int(stats.get("review", 0))
         deal_amount = float(stats.get("deal_amount", 0.0))
         commission = round(deal_amount * float(COMMISSION_PERCENT) / 100, 2)
-        points = calls * 0.5 + demos * 2 + active + success * 3
+        points = calls * 0.5 + demos * 2 + callbacks + active + success * 3
 
         plan = await manager_plan(
             session,
@@ -907,6 +960,7 @@ async def admin_lead_stats(
                 manager=UserBrief.model_validate(manager),
                 calls=calls,
                 demos=demos,
+                callbacks=callbacks,
                 review=review,
                 active=active,
                 success=success,
@@ -921,6 +975,7 @@ async def admin_lead_stats(
 
         totals.calls += calls
         totals.demos += demos
+        totals.callbacks += callbacks
         totals.review += review
         totals.active += active
         totals.success += success

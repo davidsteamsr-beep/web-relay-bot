@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.core.deps import AdminUser, DbSession, ManagerUser
-from app.db.enums import LeadStatus, Role
+from app.db.enums import CallResult, LeadStatus, Role
 from app.db.models import Lead, User
 from app.schemas.common import UserBrief
 from app.schemas.leads import (
@@ -39,18 +39,20 @@ async def leads_list(
     user: ManagerUser,
     session: DbSession,
     status: LeadStatus | None = Query(default=None),
+    result: CallResult | None = Query(default=None, description="Фильтр по итогу звонка"),
     owner_id: int | None = Query(default=None),
     period: LeadPeriod = Query(default="all"),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
 ) -> LeadListOut:
-    """Менеджер видит только лиды со статусом от админа. Админ видит все, с фильтром по менеджеру."""
+    """Менеджер видит свои лиды, админ — все, с фильтром по менеджеру и итогу звонка."""
     is_admin = user.role is Role.ADMIN
     target_owner = (owner_id if owner_id is not None else None) if is_admin else user.id
     return await list_leads(
         session,
         owner_id=target_owner,
         status_filter=status,
+        result_filter=result,
         manager_view=not is_admin,
         page=page,
         page_size=page_size,
@@ -148,6 +150,7 @@ async def update_lead_status(
             lead=lead,
             admin=user,
             status=payload.status,
+            result=payload.result,
             deal_amount=payload.deal_amount,
             deal_comment=payload.deal_comment,
         )

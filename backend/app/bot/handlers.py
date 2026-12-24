@@ -166,7 +166,7 @@ async def cmd_stats(message: Message, session: AsyncSession, db_user: User | Non
         f"Пользователи: <b>{totals.users}</b>\n"
         f"Менеджеры: <b>{totals.managers}</b> · Исполнители: <b>{totals.executors}</b>\n"
         f"Публикации: <b>{totals.publications}</b>\n"
-        f"В базе: <b>{totals.base_contacts}</b> · На проверке: <b>{totals.leads_review}</b>\n"
+        f"В базе: <b>{totals.base_contacts}</b> · В работе: <b>{totals.leads_active}</b>\n"
         f"Переходы по рефералам: <b>{totals.referral_clicks}</b>\n\n"
         "Подробности — в Mini App."
     )

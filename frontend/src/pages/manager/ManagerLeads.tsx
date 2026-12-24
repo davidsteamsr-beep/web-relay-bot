@@ -6,6 +6,7 @@ import {
   MessageCircle,
   Phone,
   PhoneMissed,
+  PhoneOutgoing,
   UserRound,
   XCircle,
   type LucideIcon,
@@ -16,6 +17,7 @@ import {
   Badge,
   EmptyState,
   ErrorState,
+  FilterChip,
   ListSkeleton,
   LoadMore,
   PageHeader,
@@ -39,21 +41,21 @@ const STATUS_META: Record<
     label: "На проверке",
     tone: "warn",
     emptyTitle: "Проверять нечего",
-    emptyDescription: "Новые результаты звонков появляются здесь до решения администратора.",
+    emptyDescription: "Результаты звонков больше не ждут проверки — статус ставится сразу.",
     icon: Inbox,
   },
   ACTIVE: {
     label: "Активные",
     tone: "warn",
     emptyTitle: "Активных лидов нет",
-    emptyDescription: "Администратор поставит статус после проверки звонка — лид появится здесь.",
+    emptyDescription: "Сюда попадают лиды с демо и с договорённостью перезвонить.",
     icon: Inbox,
   },
   CLOSED: {
     label: "Закрытые",
     tone: "danger",
     emptyTitle: "Закрытых лидов нет",
-    emptyDescription: "Сюда попадут лиды, которые администратор закрыл.",
+    emptyDescription: "«Не ответил» и «Отказался» попадают сюда автоматически.",
     icon: XCircle,
   },
   SUCCESS: {
@@ -76,6 +78,11 @@ const RESULT_META: Record<CallResult, { label: string; icon: LucideIcon; tone: s
     icon: XCircle,
     tone: "bg-[#ff453a]/12 text-[#ff6961]",
   },
+  CALLBACK: {
+    label: "Перезвонить",
+    icon: PhoneOutgoing,
+    tone: "bg-[#0a84ff]/12 text-[#0a84ff]",
+  },
   DEMO: {
     label: "Демо",
     icon: Handshake,
@@ -84,6 +91,11 @@ const RESULT_META: Record<CallResult, { label: string; icon: LucideIcon; tone: s
 };
 
 const STATUS_ORDER: LeadStatus[] = ["ACTIVE", "CLOSED", "SUCCESS"];
+const ACTIVE_SUBTABS: Array<{ value: CallResult | null; label: string }> = [
+  { value: null, label: "Все" },
+  { value: "DEMO", label: "Демо" },
+  { value: "CALLBACK", label: "Перезвонить" },
+];
 
 function countFor(counts: LeadCounts, status: LeadStatus): number {
   if (status === "ACTIVE") return counts.active;
@@ -139,6 +151,11 @@ function LeadCard({ lead, index }: { lead: Lead; index: number }) {
             {formatDate(lead.created_at)}
             {lead.owner ? <span> · {displayName(lead.owner)}</span> : null}
           </p>
+          {lead.niche ? (
+            <span className="mt-1.5 inline-block max-w-full truncate rounded-full bg-white/[0.06] px-2 py-0.5 text-[11px] font-medium text-chrome-300">
+              {lead.niche}
+            </span>
+          ) : null}
         </div>
       </div>
 
@@ -176,7 +193,7 @@ function LeadCard({ lead, index }: { lead: Lead; index: number }) {
         ) : null}
       </div>
 
-      {lead.result === "DEMO" ? (
+      {lead.contact_person || lead.messenger_label ? (
         <div className="mt-3 space-y-1.5 rounded-xl bg-[#1c1c1e] px-3 py-2.5">
           {lead.contact_person ? (
             <p className="flex items-center gap-2 text-[12.5px] text-chrome-300">
@@ -248,12 +265,25 @@ export function ManagerLeads() {
   const setStatus = (next: LeadStatus) => {
     setSearchParams(next === "ACTIVE" ? {} : { status: next }, { replace: true });
   };
+  const rawResult = searchParams.get("result");
+  const resultFilter: CallResult | null =
+    status === "ACTIVE" && (rawResult === "DEMO" || rawResult === "CALLBACK")
+      ? rawResult
+      : null;
+  const setResultFilter = (next: CallResult | null) => {
+    const params = new URLSearchParams(searchParams);
+    if (next) params.set("result", next);
+    else params.delete("result");
+    setSearchParams(params, { replace: true });
+  };
   const [items, setItems] = useState<Lead[]>([]);
   const [counts, setCounts] = useState<LeadCounts>({
     review: 0,
     active: 0,
     closed: 0,
     success: 0,
+    active_demo: 0,
+    active_callback: 0,
   });
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -267,7 +297,7 @@ export function ManagerLeads() {
     setLoading(true);
     setError(null);
     api
-      .leads({ status, page: 1, page_size: PAGE_SIZE })
+      .leads({ status, result: resultFilter ?? undefined, page: 1, page_size: PAGE_SIZE })
       .then((response) => {
         if (cancelled) return;
         setItems(response.items);
@@ -284,14 +314,19 @@ export function ManagerLeads() {
     return () => {
       cancelled = true;
     };
-  }, [status, reload]);
+  }, [status, resultFilter, reload]);
 
   const loadMore = async () => {
     if (loadingMore) return;
     setLoadingMore(true);
     try {
       const nextPage = page + 1;
-      const response = await api.leads({ status, page: nextPage, page_size: PAGE_SIZE });
+      const response = await api.leads({
+        status,
+        result: resultFilter ?? undefined,
+        page: nextPage,
+        page_size: PAGE_SIZE,
+      });
       setItems((prev) => {
         const seen = new Set(prev.map((item) => item.id));
         return [...prev, ...response.items.filter((item) => !seen.has(item.id))];
@@ -308,10 +343,22 @@ export function ManagerLeads() {
 
   const meta = STATUS_META[status];
   const hasMore = items.length < total;
+  const emptyTitle =
+    status === "ACTIVE" && resultFilter === "DEMO"
+      ? "Демо-лидов нет"
+      : status === "ACTIVE" && resultFilter === "CALLBACK"
+        ? "Перезвонить некому"
+        : meta.emptyTitle;
+  const emptyDescription =
+    status === "ACTIVE" && resultFilter === "DEMO"
+      ? "Здесь появятся лиды, где клиент согласился на демонстрацию."
+      : status === "ACTIVE" && resultFilter === "CALLBACK"
+        ? "Здесь появятся лиды, где клиент просил связаться позже."
+        : meta.emptyDescription;
 
   return (
     <div>
-      <PageHeader title="Мои лиды" subtitle="Звонки, которые проверил администратор" />
+      <PageHeader title="Мои лиды" subtitle="Демо и перезвоны в работе, закрытые — сразу" />
 
       <Segmented
         options={STATUS_ORDER.map((value) => ({
@@ -323,8 +370,28 @@ export function ManagerLeads() {
         onChange={setStatus}
       />
 
+      {status === "ACTIVE" ? (
+        <div className="no-scrollbar mt-2 flex gap-1.5 overflow-x-auto">
+          {ACTIVE_SUBTABS.map((tab) => (
+            <FilterChip
+              key={tab.value ?? "ALL"}
+              active={resultFilter === tab.value}
+              onClick={() => setResultFilter(tab.value)}
+            >
+              {tab.label}
+              {tab.value === "DEMO"
+                ? ` · ${counts.active_demo}`
+                : tab.value === "CALLBACK"
+                  ? ` · ${counts.active_callback}`
+                  : ""}
+            </FilterChip>
+          ))}
+        </div>
+      ) : null}
+
       <p className="mt-3 px-1 text-[12px] leading-snug text-chrome-500">
-        Лид появляется здесь после того, как администратор поставит статус.
+        Статус ставится автоматически: «не ответил» и «отказался» — в закрытые, «демо» и
+        «перезвонить» — в активные. Администратор может поправить категорию.
       </p>
 
       <div className="mt-4 space-y-2.5">
@@ -333,11 +400,7 @@ export function ManagerLeads() {
         ) : error && items.length === 0 ? (
           <ErrorState message={error} onRetry={() => setReload((value) => value + 1)} />
         ) : items.length === 0 ? (
-          <EmptyState
-            icon={meta.icon}
-            title={meta.emptyTitle}
-            description={meta.emptyDescription}
-          />
+          <EmptyState icon={meta.icon} title={emptyTitle} description={emptyDescription} />
         ) : (
           <>
             {items.map((lead, index) => (

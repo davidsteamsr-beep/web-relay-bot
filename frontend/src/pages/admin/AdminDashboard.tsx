@@ -46,13 +46,13 @@ export function AdminDashboard() {
             <div className="pointer-events-none absolute -right-16 -top-24 h-48 w-48 rounded-full bg-white/[0.07] blur-[64px]" />
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-[12.5px] font-medium text-chrome-500">Лиды на проверке</p>
+                <p className="text-[12.5px] font-medium text-chrome-500">Лиды в работе</p>
                 <p className="stat-value mt-1.5 text-[40px] leading-none">
-                  {formatNumber(data.totals.leads_review)}
+                  {formatNumber(data.totals.leads_active)}
                 </p>
               </div>
               <span className="shrink-0 rounded-full border border-white/[0.12] px-2.5 py-1 text-[11px] font-semibold text-chrome-300">
-                {formatNumber(data.totals.leads_review + data.totals.leads_active + data.totals.leads_success + data.totals.leads_closed)} всего
+                {formatNumber(data.totals.leads_active + data.totals.leads_success + data.totals.leads_closed)} всего
               </span>
             </div>
             <p className="mt-2 text-[12.5px] text-chrome-500">
@@ -116,8 +116,8 @@ export function AdminDashboard() {
               },
               {
                 label: "Лиды",
-                value: formatNumber(data.totals.leads_review),
-                hint: "на проверке",
+                value: formatNumber(data.totals.leads_active),
+                hint: "в работе",
                 icon: Target,
                 onClick: () => navigate("/leads"),
               },

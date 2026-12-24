@@ -171,10 +171,12 @@ export function PageHeader({
         <div className="min-w-0 flex-1">
           {eyebrow ? <p className="label-caps mb-1">{eyebrow}</p> : null}
           {title ? (
-            <h1 className="text-[28px] font-semibold leading-[1.1] tracking-[-0.04em] text-white">{title}</h1>
+            <h1 className="on-video-text text-[28px] font-semibold leading-[1.1] tracking-[-0.04em] text-white">{title}</h1>
           ) : null}
           {subtitle ? (
-            <p className={cn("text-[13.5px] leading-snug text-chrome-500", title && "mt-1.5")}>{subtitle}</p>
+            <p className={cn("on-video-text text-[13.5px] leading-snug text-chrome-400", title && "mt-1.5")}>
+              {subtitle}
+            </p>
           ) : null}
         </div>
         {right ? <div className="mt-1 shrink-0">{right}</div> : null}

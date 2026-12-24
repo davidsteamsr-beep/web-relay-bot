@@ -4,6 +4,7 @@ import { Link, useLocation } from "react-router-dom";
 import { displayName, greeting } from "../lib/format";
 import { useAuth } from "../store/AuthContext";
 import { Background } from "./Background";
+import { HeaderVideo } from "./HeaderVideo";
 import { TabBar } from "./TabBar";
 import { Avatar } from "./ui";
 
@@ -22,14 +23,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="relative min-h-[100dvh]">
       <Background />
-      <div className="mx-auto w-full max-w-[430px] px-4 pb-[calc(104px+env(safe-area-inset-bottom))] pt-[calc(env(safe-area-inset-top)+10px)]">
+      <HeaderVideo />
+      <div className="relative z-10 mx-auto w-full max-w-[430px] px-4 pb-[calc(104px+env(safe-area-inset-bottom))] pt-[calc(env(safe-area-inset-top)+10px)]">
         <header
           className={`flex items-start gap-3 ${isHome ? "justify-between" : "justify-end"}`}
         >
           {isHome ? (
             <div className="min-w-0 flex-1">
-              <p className="scene-kicker">{greeting()}</p>
-              <h1 className="mt-1.5 text-[26px] font-semibold leading-[1.1] tracking-[-0.04em] text-white">
+              <p className="scene-kicker on-video-text">{greeting()}</p>
+              <h1 className="on-video-text mt-1.5 text-[26px] font-semibold leading-[1.1] tracking-[-0.04em] text-white">
                 {user.first_name || displayName(user)}
               </h1>
             </div>

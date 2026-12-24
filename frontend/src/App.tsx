@@ -74,7 +74,7 @@ export default function App() {
   const { status, user, error, retry } = useAuth();
 
   if (status !== "ready" || !user) {
-    return <GatePage error={error} onRetry={retry} loading={status === "loading"} />;
+    return <GatePage error={error} onRetry={retry} />;
   }
 
   if (user.role === "NEW") {

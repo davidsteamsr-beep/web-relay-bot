@@ -1,7 +1,8 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { motion } from "framer-motion";
 import { Button } from "../components/ui";
+import { cn } from "../lib/cn";
 import { haptic } from "../lib/telegram";
 import { useAmbientVideo } from "../lib/useAmbientVideo";
 
@@ -22,6 +23,7 @@ export function GatePage({
 }) {
   const base = import.meta.env.BASE_URL;
   const videoRef = useRef<HTMLVideoElement>(null);
+  const [markPlaying, setMarkPlaying] = useState(false);
 
   useAmbientVideo(videoRef);
 
@@ -92,20 +94,24 @@ export function GatePage({
             className="gate-mark"
             aria-hidden="true"
           >
-            <img className="gate-mark__poster" src={`${base}gate-mark.jpg`} alt="" draggable={false} />
-            <video
-              ref={videoRef}
-              className="gate-mark__video"
-              src={`${base}gate-mark.mp4`}
-              poster={`${base}gate-mark.jpg`}
-              autoPlay
-              muted
-              loop
-              playsInline
-              preload="auto"
-              disablePictureInPicture
-              tabIndex={-1}
-            />
+            <div className={cn("gate-mark__spin", !markPlaying && "gate-mark__spin--spin")}>
+              <img className="gate-mark__poster" src={`${base}gate-mark.jpg`} alt="" draggable={false} />
+              <video
+                ref={videoRef}
+                className="gate-mark__video"
+                src={`${base}gate-mark.mp4`}
+                poster={`${base}gate-mark.jpg`}
+                autoPlay
+                muted
+                loop
+                playsInline
+                preload="auto"
+                disablePictureInPicture
+                tabIndex={-1}
+                onPlaying={() => setMarkPlaying(true)}
+                onPause={() => setMarkPlaying(false)}
+              />
+            </div>
           </motion.div>
         </div>
       )}

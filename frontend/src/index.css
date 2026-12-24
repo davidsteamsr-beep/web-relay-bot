@@ -397,7 +397,7 @@
   .gate-mark-wrap {
     position: absolute;
     right: 0;
-    bottom: calc(clamp(64px, 10vh, 96px) + env(safe-area-inset-bottom));
+    bottom: calc(clamp(104px, 15.5vh, 160px) + env(safe-area-inset-bottom));
     left: 0;
     display: flex;
     justify-content: center;
@@ -405,8 +405,33 @@
 
   .gate-mark {
     position: relative;
-    height: clamp(96px, 27vw, 124px);
-    width: clamp(96px, 27vw, 124px);
+    height: clamp(136px, 41vw, 184px);
+    width: clamp(136px, 41vw, 184px);
+    perspective: 620px;
+  }
+
+  /* Вращение живёт на своём слое: если браузер не дал автоплей и видно
+     только постер, марк всё равно крутится — вокруг вертикальной оси,
+     как в самом ролике. Как только видео пошло, класс снимается и
+     работает собственный луп. */
+  .gate-mark__spin {
+    position: absolute;
+    inset: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .gate-mark__spin--spin {
+      animation: gate-spin 10s linear infinite;
+    }
+  }
+
+  @keyframes gate-spin {
+    from {
+      transform: rotateY(0deg);
+    }
+    to {
+      transform: rotateY(360deg);
+    }
   }
 
   .gate-mark__poster,

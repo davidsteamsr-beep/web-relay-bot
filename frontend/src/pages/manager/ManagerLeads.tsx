@@ -1,5 +1,6 @@
 import { motion } from "framer-motion";
 import {
+  Check,
   Handshake,
   Inbox,
   MapPin,
@@ -23,11 +24,13 @@ import {
   PageHeader,
   Segmented,
 } from "../../components/ui";
+import { NegotiatingToggle } from "../../components/NegotiatingToggle";
 import { api, extractErrorMessage } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { displayName, formatDate, formatMoney, formatPhone, relativeTime } from "../../lib/format";
 import { haptic, startPhoneCall } from "../../lib/telegram";
 import type { CallResult, Lead, LeadCounts, LeadStatus } from "../../lib/types";
+import { useToast } from "../../store/ToastContext";
 
 const PAGE_SIZE = 20;
 
@@ -113,7 +116,17 @@ function monogramFor(name: string): string {
   return (letters || name.slice(0, 1) || "Л").toUpperCase();
 }
 
-function LeadCard({ lead, index }: { lead: Lead; index: number }) {
+function LeadCard({
+  lead,
+  index,
+  onToggleNegotiating,
+  savingNegotiating,
+}: {
+  lead: Lead;
+  index: number;
+  onToggleNegotiating: () => void;
+  savingNegotiating: boolean;
+}) {
   const meta = STATUS_META[lead.status];
   const result = RESULT_META[lead.result];
   const ResultIcon = result.icon;
@@ -151,10 +164,20 @@ function LeadCard({ lead, index }: { lead: Lead; index: number }) {
             {formatDate(lead.created_at)}
             {lead.owner ? <span> · {displayName(lead.owner)}</span> : null}
           </p>
-          {lead.niche ? (
-            <span className="mt-1.5 inline-block max-w-full truncate rounded-full bg-white/[0.06] px-2 py-0.5 text-[11px] font-medium text-chrome-300">
-              {lead.niche}
-            </span>
+          {lead.niche || lead.negotiating ? (
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              {lead.niche ? (
+                <span className="max-w-full truncate rounded-full bg-white/[0.06] px-2 py-0.5 text-[11px] font-medium text-chrome-300">
+                  {lead.niche}
+                </span>
+              ) : null}
+              {lead.negotiating ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#30d158]/12 px-2 py-0.5 text-[11px] font-semibold text-[#30d158]">
+                  <Check className="h-3 w-3" strokeWidth={3.2} />
+                  Переговариваем
+                </span>
+              ) : null}
+            </div>
           ) : null}
         </div>
       </div>
@@ -192,6 +215,16 @@ function LeadCard({ lead, index }: { lead: Lead; index: number }) {
           </p>
         ) : null}
       </div>
+
+      {lead.result === "DEMO" && lead.status === "ACTIVE" ? (
+        <div className="mt-3">
+          <NegotiatingToggle
+            value={lead.negotiating}
+            busy={savingNegotiating}
+            onToggle={onToggleNegotiating}
+          />
+        </div>
+      ) : null}
 
       {lead.contact_person || lead.messenger_label ? (
         <div className="mt-3 space-y-1.5 rounded-xl bg-[#1c1c1e] px-3 py-2.5">
@@ -258,6 +291,7 @@ function LeadCard({ lead, index }: { lead: Lead; index: number }) {
 }
 
 export function ManagerLeads() {
+  const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const rawStatus = searchParams.get("status");
   const status: LeadStatus =
@@ -291,6 +325,7 @@ export function ManagerLeads() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
+  const [negotiatingId, setNegotiatingId] = useState<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -338,6 +373,33 @@ export function ManagerLeads() {
       setError(extractErrorMessage(reason));
     } finally {
       setLoadingMore(false);
+    }
+  };
+
+  const toggleNegotiating = async (lead: Lead) => {
+    if (negotiatingId !== null) return;
+    const next = !lead.negotiating;
+    setNegotiatingId(lead.id);
+    setItems((prev) =>
+      prev.map((item) => (item.id === lead.id ? { ...item, negotiating: next } : item)),
+    );
+    try {
+      const updated = await api.setLeadNegotiating(lead.id, next);
+      setItems((prev) =>
+        prev.map((item) =>
+          item.id === lead.id ? { ...item, negotiating: updated.negotiating } : item,
+        ),
+      );
+      haptic("success");
+    } catch (reason) {
+      setItems((prev) =>
+        prev.map((item) =>
+          item.id === lead.id ? { ...item, negotiating: lead.negotiating } : item,
+        ),
+      );
+      toast.error("Не удалось сохранить отметку", extractErrorMessage(reason));
+    } finally {
+      setNegotiatingId(null);
     }
   };
 
@@ -404,7 +466,13 @@ export function ManagerLeads() {
         ) : (
           <>
             {items.map((lead, index) => (
-              <LeadCard key={lead.id} lead={lead} index={index} />
+              <LeadCard
+                key={lead.id}
+                lead={lead}
+                index={index}
+                onToggleNegotiating={() => void toggleNegotiating(lead)}
+                savingNegotiating={negotiatingId === lead.id}
+              />
             ))}
             {error ? (
               <p className="px-2 py-1 text-center text-[12px] text-[#ff6961]">{error}</p>

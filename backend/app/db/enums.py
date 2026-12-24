@@ -123,6 +123,7 @@ class ActionType:
     BASE_ASSIGNED = "BASE_ASSIGNED"
     LEAD_CREATED = "LEAD_CREATED"
     LEAD_STATUS_CHANGED = "LEAD_STATUS_CHANGED"
+    LEAD_NEGOTIATING = "LEAD_NEGOTIATING"
     SEND_SESSION_STARTED = "SEND_SESSION_STARTED"
     REFERRAL_DETACHED = "REFERRAL_DETACHED"
     PLAN_UPDATED = "PLAN_UPDATED"
@@ -153,6 +154,7 @@ ACTION_TITLES: dict[str, str] = {
     ActionType.BASE_ASSIGNED: "Номера выданы менеджеру",
     ActionType.LEAD_CREATED: "Лид после звонка",
     ActionType.LEAD_STATUS_CHANGED: "Смена статуса лида",
+    ActionType.LEAD_NEGOTIATING: "Переговоры по лиду",
     ActionType.SEND_SESSION_STARTED: "Старт выдачи базы",
     ActionType.REFERRAL_DETACHED: "Отвязка реферала",
     ActionType.PLAN_UPDATED: "Изменение плана менеджера",

@@ -299,6 +299,7 @@ export interface Lead {
   messenger: Messenger | null;
   messenger_label: string | null;
   messenger_contact: string | null;
+  negotiating: boolean;
   status: LeadStatus;
   status_label: string;
   deal_amount: number | null;

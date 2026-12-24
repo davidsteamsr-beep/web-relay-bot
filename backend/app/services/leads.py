@@ -424,6 +424,7 @@ def lead_out(lead: Lead) -> LeadOut:
         messenger=lead.messenger,
         messenger_label=lead.messenger.title if lead.messenger else None,
         messenger_contact=lead.messenger_contact,
+        negotiating=lead.negotiating,
         status=lead.status,
         status_label=lead.status.title,
         deal_amount=float(deal_amount) if deal_amount is not None else None,
@@ -619,6 +620,9 @@ async def set_lead_status(
     if amount is not None:
         lead.deal_amount = amount
     lead.deal_comment = comment
+    # Галочка «Переговариваем» живёт только на активном демо-лиде.
+    if lead.status is not LeadStatus.ACTIVE or lead.result is not CallResult.DEMO:
+        lead.negotiating = False
     lead.status_changed_at = utcnow()
     lead.status_changed_by_id = admin.id
     await session.flush()
@@ -661,6 +665,47 @@ async def set_lead_status(
         previous_amount,
         lead.deal_amount,
         admin.id,
+    )
+    return True
+
+
+async def set_lead_negotiating(
+    session: AsyncSession,
+    *,
+    lead: Lead,
+    actor: User,
+    value: bool,
+) -> bool:
+    """Галочка «Переговариваем» на демо-лиде. Возвращает True, если отметка изменилась.
+
+    Ставится только на активном демо-лиде: у закрытых лидов и перезвонов
+    переговоров нет. Менять может и менеджер-владелец, и админ.
+    """
+    if lead.result is not CallResult.DEMO or lead.status is not LeadStatus.ACTIVE:
+        raise ValueError("Галочка доступна только для активного демо-лида")
+    if lead.negotiating == value:
+        return False
+
+    lead.negotiating = value
+    await session.flush()
+    await log_activity(
+        session,
+        actor.id,
+        ActionType.LEAD_NEGOTIATING,
+        {
+            "lead_id": lead.id,
+            "owner_id": lead.owner_id,
+            "business_name": lead.business_name,
+            "value": value,
+            "actor_id": actor.id,
+        },
+    )
+    logger.info(
+        "Лид #%s «%s»: переговоры %s (пользователь %s)",
+        lead.id,
+        lead.business_name,
+        "включены" if value else "сняты",
+        actor.id,
     )
     return True
 

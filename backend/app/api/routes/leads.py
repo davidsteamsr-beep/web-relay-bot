@@ -13,6 +13,7 @@ from app.schemas.common import UserBrief
 from app.schemas.leads import (
     AdminLeadStatsOut,
     LeadListOut,
+    LeadNegotiatingUpdate,
     LeadOut,
     LeadPeriod,
     LeadStatusUpdate,
@@ -27,6 +28,7 @@ from app.services.leads import (
     lead_out,
     list_leads,
     period_since,
+    set_lead_negotiating,
     set_lead_status,
     set_manager_plan,
 )
@@ -130,6 +132,33 @@ async def delete_single_lead(user: AdminUser, session: DbSession, lead_id: int) 
     await delete_lead(session, actor=user, lead=lead)
     await session.commit()
     return RemovedOut(removed=1)
+
+
+@router.patch(
+    "/{lead_id}/negotiating",
+    response_model=LeadOut,
+    summary="Галочка «Переговариваем» на демо-лиде",
+)
+async def update_lead_negotiating(
+    user: ManagerUser,
+    session: DbSession,
+    lead_id: int,
+    payload: LeadNegotiatingUpdate,
+) -> LeadOut:
+    """Менеджер отмечает переговоры по своему демо-лиду, админ — по любому."""
+    lead = await session.scalar(
+        select(Lead).options(selectinload(Lead.owner)).where(Lead.id == lead_id)
+    )
+    if lead is None:
+        raise HTTPException(status_code=404, detail="Лид не найден")
+    if user.role is not Role.ADMIN and lead.owner_id != user.id:
+        raise HTTPException(status_code=403, detail="Это лид другого менеджера")
+    try:
+        await set_lead_negotiating(session, lead=lead, actor=user, value=payload.value)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    await session.commit()
+    return lead_out(lead)
 
 
 @router.patch("/{lead_id}/status", response_model=LeadOut, summary="Сменить статус лида")

@@ -283,6 +283,9 @@ export const api = {
       }),
     );
   },
+  setLeadNegotiating(id: number, value: boolean): Promise<Lead> {
+    return request<Lead>(`/leads/${id}/negotiating`, jsonInit("PATCH", { value }));
+  },
   deleteLead(id: number): Promise<{ removed: number }> {
     return request<{ removed: number }>(`/leads/${id}`, { method: "DELETE" });
   },

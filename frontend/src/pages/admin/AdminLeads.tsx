@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import {
   BadgeCheck,
+  Check,
   ChevronDown,
   Handshake,
   Inbox,
@@ -35,6 +36,7 @@ import {
   TextArea,
   TextInput,
 } from "../../components/ui";
+import { NegotiatingToggle } from "../../components/NegotiatingToggle";
 import { api, extractErrorMessage } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import {
@@ -208,6 +210,8 @@ function LeadRow({
   savingStatus,
   onChangeResult,
   savingResult,
+  onToggleNegotiating,
+  savingNegotiating,
   onOpenDealForm,
   onDelete,
   deleting,
@@ -219,6 +223,8 @@ function LeadRow({
   savingStatus: LeadStatus | null;
   onChangeResult: (result: CallResult) => void;
   savingResult: CallResult | null;
+  onToggleNegotiating: () => void;
+  savingNegotiating: boolean;
   onOpenDealForm: () => void;
   onDelete: () => void;
   deleting: boolean;
@@ -246,11 +252,19 @@ function LeadRow({
               {meta.label}
             </Badge>
           </div>
-          <p className="mt-1 truncate text-[12.5px] text-chrome-500">
-            {lead.owner ? displayName(lead.owner) : "Менеджер неизвестен"}
-            <span className="px-1 text-chrome-800">·</span>
-            {relativeTime(lead.created_at)}
-          </p>
+          <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12.5px] text-chrome-500">
+            <span className="min-w-0 truncate">
+              {lead.owner ? displayName(lead.owner) : "Менеджер неизвестен"}
+            </span>
+            <span className="text-chrome-800">·</span>
+            <span className="shrink-0">{relativeTime(lead.created_at)}</span>
+            {lead.negotiating ? (
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#30d158]/12 px-2 py-0.5 text-[11px] font-semibold text-[#30d158]">
+                <Check className="h-3 w-3" strokeWidth={3.2} />
+                Переговариваем
+              </span>
+            ) : null}
+          </div>
         </div>
         <ChevronDown
           className={cn(
@@ -408,6 +422,14 @@ function LeadRow({
                 </div>
               ) : null}
 
+              {lead.result === "DEMO" && lead.status === "ACTIVE" ? (
+                <NegotiatingToggle
+                  value={lead.negotiating}
+                  busy={savingNegotiating}
+                  onToggle={onToggleNegotiating}
+                />
+              ) : null}
+
               <div>
                 <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-chrome-600">
                   Статус лида
@@ -498,6 +520,7 @@ export function AdminLeads() {
   const [savingResult, setSavingResult] = useState<{ leadId: number; result: CallResult } | null>(
     null,
   );
+  const [negotiatingId, setNegotiatingId] = useState<number | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [clearOpen, setClearOpen] = useState(false);
   const [clearing, setClearing] = useState(false);
@@ -601,6 +624,24 @@ export function AdminLeads() {
       toast.error("Не удалось изменить итог звонка", extractErrorMessage(reason));
     } finally {
       setSavingResult(null);
+    }
+  };
+
+  const toggleNegotiating = async (lead: Lead) => {
+    if (negotiatingId !== null) return;
+    setNegotiatingId(lead.id);
+    try {
+      const updated = await api.setLeadNegotiating(lead.id, !lead.negotiating);
+      haptic("success");
+      toast.success(
+        updated.negotiating ? "Переговоры отмечены" : "Отметка снята",
+        updated.business_name,
+      );
+      setReload((value) => value + 1);
+    } catch (reason) {
+      toast.error("Не удалось сохранить отметку", extractErrorMessage(reason));
+    } finally {
+      setNegotiatingId(null);
     }
   };
 
@@ -807,6 +848,8 @@ export function AdminLeads() {
                 savingStatus={saving?.leadId === lead.id ? saving.status : null}
                 onChangeResult={(next) => void changeResult(lead, next)}
                 savingResult={savingResult?.leadId === lead.id ? savingResult.result : null}
+                onToggleNegotiating={() => void toggleNegotiating(lead)}
+                savingNegotiating={negotiatingId === lead.id}
                 onOpenDealForm={() => setDealLead(lead)}
                 onDelete={() => void removeLead(lead)}
                 deleting={deletingId === lead.id}

@@ -82,6 +82,7 @@ class LeadOut(ORMModel):
     messenger: Messenger | None = None
     messenger_label: str | None = None
     messenger_contact: str | None = None
+    negotiating: bool = False
     status: LeadStatus
     status_label: str = ""
     deal_amount: float | None = None
@@ -109,6 +110,10 @@ class LeadListOut(BaseModel):
     page_size: int = 20
     pages: int = 1
     counts: LeadCounts = Field(default_factory=LeadCounts)
+
+
+class LeadNegotiatingUpdate(BaseModel):
+    value: bool = Field(description="Галочка «Переговариваем» на демо-лиде")
 
 
 class LeadStatusUpdate(BaseModel):

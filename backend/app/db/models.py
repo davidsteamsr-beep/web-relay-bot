@@ -264,6 +264,8 @@ class Lead(Base):
     result: Mapped[CallResult] = mapped_column(call_result_column_type(), nullable=False)
     messenger: Mapped[Messenger | None] = mapped_column(messenger_column_type(), nullable=True)
     messenger_contact: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    # Галочка «Переговариваем»: менеджер ведёт переговоры по демо-лиду.
+    negotiating: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     status: Mapped[LeadStatus] = mapped_column(
         lead_status_column_type(), default=LeadStatus.ACTIVE, nullable=False
     )

@@ -31,7 +31,7 @@ export function ProfilePage() {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35 }}
-        className="flex flex-col items-center pt-3 text-center"
+        className="liquid-card flex flex-col items-center py-5 text-center"
       >
         <Avatar user={user} size="2xl" className="ring-2 ring-white/10" />
         <h1 className="mt-3 text-[24px] font-semibold leading-tight tracking-[-0.02em] text-white">
@@ -50,13 +50,13 @@ export function ProfilePage() {
         </div>
       </motion.div>
 
-      <div className="mt-5 overflow-hidden rounded-[18px] bg-[#1c1c1e]">
+      <div className="mt-5 liquid-card overflow-hidden">
         <InfoRow label="Telegram ID" value={user.telegram_id ?? "не привязан"} mono />
         <InfoRow label="Роль" value={roleTitle || roleLabel(user.role)} />
         <InfoRow label="В системе с" value={formatFullDate(user.created_at)} />
       </div>
 
-      <div className="mt-2 overflow-hidden rounded-[18px] bg-[#1c1c1e]">
+      <div className="mt-2 liquid-card overflow-hidden">
         {!isAdmin ? (
           <button
             type="button"
@@ -98,11 +98,11 @@ export function ProfilePage() {
 
       {!isAdmin ? <CopyField value={referralLink} label="Ваша ссылка" className="mt-2" /> : null}
 
-      {isAdmin ? <MyActions /> : null}
+      <MyActions />
 
       <div className="mt-6 flex items-center justify-center gap-1.5 text-[10px] uppercase tracking-[0.2em] text-chrome-700">
-        <ShieldCheck className="h-3 w-3" />
-        secure session
+        <img src={import.meta.env.BASE_URL+"metal/mark.webp"} width="32" height="24" alt="" />
+        Web Relay
       </div>
     </div>
   );

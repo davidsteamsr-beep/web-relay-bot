@@ -1,3 +1,4 @@
+import { Metal, Counter } from "../../components/Studio";
 import { motion } from "framer-motion";
 import {
   ArrowUpRight,
@@ -49,9 +50,10 @@ export function ExecutorHome() {
             transition={{ duration: 0.23, ease: [0.22, 1, 0.36, 1] }}
             className="studio-hero liquid-card p-5"
           >
+            <div className="folder-display"><Metal name="folder" size={87}/></div>
             <p className="text-[12.5px] font-medium text-chrome-500">Работы в канале</p>
             <p className="stat-value mt-1.5 text-[40px] leading-none">
-              {formatNumber(data.publications)}
+              <Counter value={data.publications}/>
             </p>
             <p className="mt-2 text-[12.5px] text-chrome-500">
               {plural(data.publications, "работа", "работы", "работ")}
@@ -81,44 +83,11 @@ export function ExecutorHome() {
               size="lg"
               className="mt-4"
               onClick={() => navigate("/submit")}
-              icon={<Send className="h-4 w-4" />}
+              icon={<Metal name="send" size={28}/>}
             >
               Отправить работу
             </Button>
           </motion.div>
-
-          <MetricRail
-            items={[
-              {
-                label: "Приглашено",
-                value: formatNumber(data.invited),
-                hint: "по вашей ссылке",
-                icon: Users,
-                onClick: () => navigate("/referral"),
-              },
-              {
-                label: "Переходы",
-                value: formatNumber(data.referral_clicks),
-                hint: "по ссылке",
-                icon: MousePointerClick,
-              },
-            ]}
-          />
-
-          <section>
-            <SectionHeader
-              title="Ваша ссылка"
-              action={
-                <Link
-                  to="/referral"
-                  className="flex items-center gap-1 text-[13px] font-medium text-chrome-400 transition active:text-white"
-                >
-                  Подробнее <ArrowUpRight className="h-3.5 w-3.5" />
-                </Link>
-              }
-            />
-            <CopyField value={data.referral_link} />
-          </section>
 
           <section>
             <SectionHeader
@@ -154,6 +123,39 @@ export function ExecutorHome() {
                 }
               />
             )}
+          </section>
+
+          <MetricRail
+            items={[
+              {
+                label: "Приглашено",
+                value: formatNumber(data.invited),
+                hint: "по вашей ссылке",
+                icon: Users,
+                onClick: () => navigate("/referral"),
+              },
+              {
+                label: "Переходы",
+                value: formatNumber(data.referral_clicks),
+                hint: "по ссылке",
+                icon: MousePointerClick,
+              },
+            ]}
+          />
+
+          <section>
+            <SectionHeader
+              title="Ваша ссылка"
+              action={
+                <Link
+                  to="/referral"
+                  className="flex items-center gap-1 text-[13px] font-medium text-chrome-400 transition active:text-white"
+                >
+                  Подробнее <ArrowUpRight className="h-3.5 w-3.5" />
+                </Link>
+              }
+            />
+            <CopyField value={data.referral_link} />
           </section>
 
           <div className="flex items-center justify-center gap-1.5 text-[10px] uppercase tracking-[0.18em] text-chrome-700">

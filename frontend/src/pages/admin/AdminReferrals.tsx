@@ -205,7 +205,7 @@ export function AdminReferrals() {
                             type="button"
                             aria-label={`Отвязать ${displayName(invited)}`}
                             onClick={() => setUnlinkTarget(invited)}
-                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-chrome-500 transition active:bg-[#ff453a]/15 active:text-[#ff6961]"
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-chrome-500 transition active:bg-[#e1e1e1]/15 active:text-[#e1e1e1]"
                           >
                             <X className="h-3.5 w-3.5" strokeWidth={2.4} />
                           </button>
@@ -311,7 +311,7 @@ export function AdminReferrals() {
                         haptic("light");
                         setSelected(item);
                       }}
-                      className="flex w-full items-center gap-3 rounded-xl bg-[#2c2c2e] px-3 py-2.5 text-left transition active:bg-[#3a3a3c]"
+                      className="flex w-full items-center gap-3 rounded-xl bg-[#2e2e2e] px-3 py-2.5 text-left transition active:bg-[#3c3c3c]"
                     >
                       <Avatar user={item} size="xs" />
                       <span className="min-w-0 flex-1">

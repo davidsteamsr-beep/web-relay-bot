@@ -7,6 +7,7 @@ import { AuthProvider } from "./store/AuthContext";
 import { ToastProvider } from "./store/ToastContext";
 import { initTelegram } from "./lib/telegram";
 import "./index.css";
+import "./optics.css";
 
 initTelegram();
 

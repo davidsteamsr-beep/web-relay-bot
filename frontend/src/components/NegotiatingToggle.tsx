@@ -26,13 +26,13 @@ export function NegotiatingToggle({
       }}
       className={cn(
         "flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition active:scale-[0.99] disabled:opacity-60",
-        value ? "bg-[#30d158]/12" : "bg-white/[0.05]",
+        value ? "bg-[#e1e1e1]/12" : "bg-white/[0.05]",
       )}
     >
       <span
         className={cn(
           "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition",
-          value ? "border-[#30d158] bg-[#30d158] text-black" : "border-white/25 text-transparent",
+          value ? "border-[#e1e1e1] bg-[#e1e1e1] text-black" : "border-white/25 text-transparent",
         )}
       >
         <Check className="h-3 w-3" strokeWidth={3.2} />
@@ -41,7 +41,7 @@ export function NegotiatingToggle({
         <span
           className={cn(
             "block text-[13px] font-semibold",
-            value ? "text-[#30d158]" : "text-chrome-300",
+            value ? "text-[#e1e1e1]" : "text-chrome-300",
           )}
         >
           Переговариваем

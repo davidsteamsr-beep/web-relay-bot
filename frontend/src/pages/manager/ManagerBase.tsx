@@ -1,3 +1,5 @@
+import { Metal } from "../../components/Studio";
+import { useLocation } from "react-router-dom";
 import { usePaged } from "../../lib/usePaged";
 import { useAuth } from "../../store/AuthContext";
 import { Screen } from "../../lib/screen";
@@ -12,7 +14,7 @@ import {
   XCircle,
   type LucideIcon,
 } from "lucide-react";
-import { useContext, useEffect, useMemo, useState } from "react";
+import { useContext, useLayoutEffect, useEffect, useMemo, useState } from "react";
 import {
   Badge,
   Button,
@@ -50,25 +52,25 @@ const RESULT_META: Record<
     label: "Не ответил",
     hint: "Сразу уйдёт в «Закрытые»",
     icon: PhoneMissed,
-    tone: "text-[#ffd60a] bg-[#ffd60a]/10",
+    tone: "text-[#e1e1e1] bg-[#e1e1e1]/10",
   },
   REFUSED: {
     label: "Отказался",
     hint: "Сразу уйдёт в «Закрытые»",
     icon: XCircle,
-    tone: "text-[#ff6961] bg-[#ff453a]/10",
+    tone: "text-[#e1e1e1] bg-[#e1e1e1]/10",
   },
   DEMO: {
     label: "Согласился на демо",
     hint: "Активный лид — заполнить карточку",
     icon: Handshake,
-    tone: "text-[#30d158] bg-[#30d158]/10",
+    tone: "text-[#e1e1e1] bg-[#e1e1e1]/10",
   },
   CALLBACK: {
     label: "Перезвонить",
     hint: "Активный лид — клиент просил позже",
     icon: PhoneOutgoing,
-    tone: "text-[#0a84ff] bg-[#0a84ff]/12",
+    tone: "text-[#e1e1e1] bg-[#e1e1e1]/12",
   },
 };
 
@@ -104,6 +106,14 @@ function readPending(key: string): PhoneContact | null {
 export function ManagerBase() {
   const toast = useToast();
   const { active } = useContext(Screen);
+  const location = useLocation();
+  const [mode, setMode] = useState<"list" | "focus">("list");
+  useLayoutEffect(() => {
+    if (active && location.state?.focus) {
+      setMode("focus");
+      window.scrollTo(0, 0);
+    }
+  }, [location.key, active]);
   const pendingKey = PENDING_KEY + "." + useAuth().user!.id;
   const clearPending = () => localStorage.removeItem(pendingKey);
   const { items, setItems, total, setTotal, loading, loadingMore, error, loadMore, refresh } =
@@ -150,19 +160,19 @@ export function ManagerBase() {
     return () => document.removeEventListener("visibilitychange", closeOnHide);
   }, []);
 
-  const startCall = () => {
-    if (!callTarget) return;
-    localStorage.setItem(pendingKey, JSON.stringify(callTarget));
+  const startCall = (contact: PhoneContact | null) => {
+    if (!contact) return;
+    localStorage.setItem(pendingKey, JSON.stringify(contact));
     haptic("medium");
-    startPhoneCall(callTarget.phone);
+    startPhoneCall(contact.phone);
   };
 
-  const copyNumber = async () => {
-    if (!callTarget) return;
-    const ok = await copyToClipboard(callTarget.phone);
+  const copyNumber = async (contact: PhoneContact | null) => {
+    if (!contact) return;
+    const ok = await copyToClipboard(contact.phone);
     if (ok) {
       haptic("success");
-      toast.success("Номер скопирован", formatPhone(callTarget.phone));
+      toast.success("Номер скопирован", formatPhone(contact.phone));
     } else {
       haptic("error");
       toast.error("Не удалось скопировать", "Наберите номер вручную");
@@ -170,7 +180,7 @@ export function ManagerBase() {
   };
 
   const openResult = () => {
-    const contact = callTarget ?? items[0];
+    const contact = callTarget ?? readPending(pendingKey) ?? items[0];
     if (!contact) return;
     setResultTarget(contact);
     setCallTarget(null);
@@ -239,6 +249,7 @@ export function ManagerBase() {
     }
   };
 
+  const first = items[0];
   const hasMore = items.length < total;
   const hint = useMemo(() => {
     if (!total) return "Номера выдаёт администратор через /send";
@@ -252,18 +263,20 @@ export function ManagerBase() {
         subtitle={hint}
         right={
           total ? (
-            <span className="rounded-full bg-white/[0.08] px-3 py-1.5 text-[12px] font-semibold text-chrome-300">
-              {formatNumber(total)}
-            </span>
+            <Metal name="stack" size={56}/>
           ) : undefined
         }
       />
 
+      <Segmented<"list" | "focus"> className="mode-switch mb-4" value={mode} onChange={setMode}
+        options={[{ value: "list", label: "Список" }, { value: "focus", label: "Фокус" }]}/>
       <div className="space-y-2.5">
         {loading ? (
           <ListSkeleton rows={4} tall />
         ) : error && items.length === 0 ? (
           <ErrorState message={error} onRetry={refresh} />
+        ) : items.length === 0 && total > 0 ? (
+          <Button full onClick={refresh}>Обновить список</Button>
         ) : items.length === 0 ? (
           <EmptyState
             icon={Phone}
@@ -275,6 +288,21 @@ export function ManagerBase() {
               </Button>
             }
           />
+        ) : mode === "focus" ? (
+          <motion.article className="liquid-card focus-contact" key={first.id}
+            initial={{ opacity: .48, y: 12, scale: .975 }} animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ type: "spring", stiffness: 390, damping: 32 }}>
+            <Metal name="phone" size={88}/>
+            <h2>{first.business_name}</h2>
+            {first.address && <p>{first.address}</p>}
+            <strong aria-live="polite">{formatPhone(first.phone)}</strong>
+            <Button full size="lg" icon={<Phone size={18}/>} onClick={() => startCall(first)}>Позвонить</Button>
+            <div className="duet">
+              <Button variant="ghost" onClick={() => void copyNumber(first)}>Скопировать</Button>
+              <Button variant="ghost" onClick={() => openExternalLink(mapsUrl(first))}>Карточка ↗</Button>
+            </div>
+            <Button full variant="plain" onClick={openResult}>Отметить итог</Button>
+          </motion.article>
         ) : (
           <>
             {items.map((contact, index) => (
@@ -325,7 +353,7 @@ export function ManagerBase() {
               </motion.article>
             ))}
             {error ? (
-              <p className="px-2 py-1 text-center text-[12px] text-[#ff6961]">{error}</p>
+              <p className="px-2 py-1 text-center text-[12px] text-[#e1e1e1]">{error}</p>
             ) : null}
             <LoadMore
               hasMore={hasMore}
@@ -346,7 +374,7 @@ export function ManagerBase() {
           <div className="space-y-1">
             <button
               type="button"
-              onClick={startCall}
+              onClick={() => startCall(callTarget)}
               className="btn-metal h-[50px] w-full rounded-[14px] px-5 text-[16px] tracking-[-0.01em]"
             >
               <Phone className="h-4 w-4" />
@@ -354,7 +382,7 @@ export function ManagerBase() {
             </button>
             <button
               type="button"
-              onClick={() => void copyNumber()}
+              onClick={() => void copyNumber(callTarget)}
               className="w-full py-1.5 text-center text-[12.5px] font-medium text-chrome-500 transition active:text-white"
             >
               Скопировать номер
@@ -412,14 +440,15 @@ export function ManagerBase() {
                 return (
                   <button
                     key={value}
+                    aria-pressed={active}
                     type="button"
                     onClick={() => {
                       haptic("light");
                       setResult(value);
                     }}
                     className={cn(
-                      "flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left transition active:scale-[0.99]",
-                      active ? "bg-white/[0.09] ring-1 ring-white/[0.12]" : "bg-[#232326]",
+                      "optic call-outcome flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left transition active:scale-[0.99]",
+                      active ? "bg-white/[0.09] ring-1 ring-white/[0.12]" : "bg-[#262626]",
                     )}
                   >
                     <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-full", meta.tone)}>
@@ -500,7 +529,7 @@ export function ManagerBase() {
               </div>
             ) : null}
 
-            <Field label="Комментарий" hint="Необязательно">
+            <Field label="Заметка о звонке" hint="Необязательно">
               <TextArea
                 value={note}
                 onChange={(event) => setNote(event.target.value)}

@@ -187,7 +187,7 @@ function LeadMiniRow({ lead }: { lead: Lead }) {
           {status.label}
         </Badge>
         {lead.status === "SUCCESS" && lead.deal_amount != null ? (
-          <p className="mt-1 text-[11.5px] font-semibold tabular-nums text-[#30d158]">
+          <p className="mt-1 text-[11.5px] font-semibold tabular-nums text-[#e1e1e1]">
             {formatMoney(lead.deal_amount)}
           </p>
         ) : null}
@@ -197,6 +197,7 @@ function LeadMiniRow({ lead }: { lead: Lead }) {
 }
 
 function ManagerRow({
+  metric,
   stats,
   period,
   index,
@@ -204,6 +205,7 @@ function ManagerRow({
   onToggle,
   onEditPlan,
 }: {
+  metric: "points" | "calls" | "success";
   stats: ManagerLeadStats;
   period: LeadPeriod;
   index: number;
@@ -255,7 +257,7 @@ function ManagerRow({
           className={cn(
             "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums",
             index === 0
-              ? "bg-[#ffd60a] text-black"
+              ? "bg-[#e1e1e1] text-black"
               : index < 3
                 ? "bg-white/[0.12] text-white"
                 : "bg-white/[0.05] text-chrome-500",
@@ -276,9 +278,9 @@ function ManagerRow({
         </div>
         <div className="shrink-0 text-right">
           <p className="text-[15px] font-semibold tabular-nums text-white">
-            {formatNumber(stats.success)}
+            {stats[metric].toLocaleString("ru-RU")}
           </p>
-          <p className="mt-0.5 text-[11.5px] text-chrome-500">успешных</p>
+          <p className="mt-0.5 text-[11.5px] text-chrome-500">{metric === "calls" ? "звонки" : metric === "points" ? "очки" : "сделки"}</p>
         </div>
         <ChevronDown
           className={cn(
@@ -301,7 +303,7 @@ function ManagerRow({
             <div className="space-y-3 p-4">
               <div className="grid grid-cols-2 gap-2">
                 <StatBlock label="Сумма сделок" value={formatMoney(stats.deal_amount)} />
-                <StatBlock label="Комиссия 25%" value={formatMoney(stats.commission)} green />
+                <StatBlock label="Комиссия" value={formatMoney(stats.commission)} green />
                 <StatBlock label="Очки" value={formatNumber(stats.points)} />
                 <StatBlock label="Последний звонок" value={stats.last_lead_at ? relativeTime(stats.last_lead_at) : "—"} />
               </div>
@@ -333,7 +335,7 @@ function ManagerRow({
                     <div className="h-12 animate-pulse rounded-xl bg-white/[0.03]" />
                   </div>
                 ) : error ? (
-                  <p className="text-[12px] text-[#ff6961]">{error}</p>
+                  <p className="text-[12px] text-[#e1e1e1]">{error}</p>
                 ) : items.length === 0 ? (
                   <p className="rounded-xl bg-black/20 px-3 py-3 text-[12.5px] leading-snug text-chrome-500">
                     За этот период звонков не было.
@@ -358,7 +360,7 @@ function StatBlock({ label, value, green }: { label: string; value: string; gree
   return (
     <div className="rounded-xl bg-white/[0.04] px-3 py-2.5">
       <p className="text-[10.5px] font-medium uppercase tracking-[0.05em] text-chrome-600">{label}</p>
-      <p className={cn("mt-1 text-[16px] font-semibold tabular-nums", green ? "text-[#30d158]" : "text-white")}>
+      <p className={cn("mt-1 text-[16px] font-semibold tabular-nums", green ? "text-[#e1e1e1]" : "text-white")}>
         {value}
       </p>
     </div>
@@ -366,6 +368,7 @@ function StatBlock({ label, value, green }: { label: string; value: string; gree
 }
 
 export function AdminLeadStats() {
+  const [metric, setMetric] = useState<"points" | "calls" | "success">("points");
   const [period, setPeriod] = useState<LeadPeriod>("week");
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [planStats, setPlanStats] = useState<ManagerLeadStats | null>(null);
@@ -402,7 +405,7 @@ export function AdminLeadStats() {
       ) : data ? (
         <div className="mt-4 space-y-5">
           <div className="liquid-card relative overflow-hidden p-5">
-            <div className="pointer-events-none absolute -right-16 -top-24 h-48 w-48 rounded-full bg-[#30d158]/15 blur-[64px]" />
+            <div className="pointer-events-none absolute -right-16 -top-24 h-48 w-48 rounded-full bg-[#e1e1e1]/15 blur-[64px]" />
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-[12.5px] font-medium text-chrome-500">Звонков за период</p>
@@ -433,7 +436,7 @@ export function AdminLeadStats() {
                 <p className="text-[10.5px] font-medium uppercase tracking-[0.05em] text-chrome-600">
                   Комиссия 25%
                 </p>
-                <p className="mt-1 text-[18px] font-semibold tabular-nums text-[#30d158]">
+                <p className="mt-1 text-[18px] font-semibold tabular-nums text-[#e1e1e1]">
                   {formatMoney(data.totals.commission)}
                 </p>
               </div>
@@ -441,15 +444,17 @@ export function AdminLeadStats() {
 
             {best ? (
               <p className="mt-3 flex items-center gap-1.5 text-[12px] text-chrome-500">
-                <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-[#ffd60a]" />
+                <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-[#e1e1e1]" />
                 Лучший по очкам: <span className="font-medium text-chrome-200">{displayName(best.manager)}</span>
               </p>
             ) : null}
           </div>
 
           <section>
-            <SectionHeader title="Менеджеры" action={<span className="text-[12px] text-chrome-600">по очкам</span>} />
+            <SectionHeader title="Менеджеры" action={<span className="text-[12px] text-chrome-600">{metric === "calls" ? "по звонкам" : metric === "success" ? "по сделкам" : "по очкам"}</span>} />
             <div className="space-y-2.5">
+              {data.managers.length > 0 && <Segmented<"points"|"calls"|"success"> value={metric} onChange={setMetric}
+                options={[{value:"points",label:"Очки"},{value:"calls",label:"Звонки"},{value:"success",label:"Сделки"}]}/>}
               {data.managers.length === 0 ? (
                 <EmptyState
                   icon={Target}
@@ -457,10 +462,11 @@ export function AdminLeadStats() {
                   description="Статистика появится, когда администратор назначит менеджеров."
                 />
               ) : (
-                data.managers.map((manager, index) => (
+                [...data.managers].sort((a,b) => b[metric]-a[metric]).map((manager, index) => (
                   <ManagerRow
                     key={manager.manager.id}
                     stats={manager}
+                    metric={metric}
                     period={period}
                     index={index}
                     expanded={expandedId === manager.manager.id}

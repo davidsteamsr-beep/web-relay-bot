@@ -46,19 +46,20 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isHome = location.pathname === "/";
 
   return (
-    <div className="relative min-h-[100dvh]">
+    <div className="relay relative min-h-[100dvh]">
       <Background />
       <Lenses />
       <HeaderVideo />
       <motion.div
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
         transition={{ duration: 0.22, ease: GLIDE }}
         className="relative z-10 mx-auto w-full max-w-[430px] px-4 pb-[calc(104px+env(safe-area-inset-bottom))] pt-[calc(env(safe-area-inset-top)+10px)]"
       >
         <header
           className="studio-head flex justify-between gap-3"
         >
+          <span className="coin-dock" aria-hidden />
           {isHome ? (
             <div className="min-w-0 flex-1">
               <p className="scene-kicker on-video-text">{greeting()}</p>
@@ -79,7 +80,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {Array.from(visible, ([slot, snapshot]) => (
           <Screen.Provider key={snapshot.pathname} value={{ active: slot === key, location: snapshot }}>
             <LayoutGroup id={snapshot.pathname}>
-              <main hidden={slot !== key} className="studio-page">
+              <main hidden={slot !== key} data-path={snapshot.pathname} className="studio-page">
                 {children}
               </main>
             </LayoutGroup>

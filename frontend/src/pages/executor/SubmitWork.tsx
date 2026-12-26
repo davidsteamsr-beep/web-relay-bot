@@ -1,3 +1,4 @@
+import { Metal } from "../../components/Studio";
 import { motion } from "framer-motion";
 import {
   CheckCircle2,
@@ -100,6 +101,7 @@ export function SubmitWork() {
     <div>
       <PageHeader
         title="Отправить работу"
+        right={<Metal name="send" size={52}/>}
         subtitle="Уйдёт в канал от вашего имени"
       />
 
@@ -109,6 +111,11 @@ export function SubmitWork() {
         transition={{ duration: 0.4 }}
         className="space-y-4"
       >
+        <div className="submit-progress" aria-live="polite">
+          <span data-ready={descLength >= 5}>01 · Описание</span>
+          <span data-ready={hasMedia && linkValid}>02 · Материал</span>
+          <span data-ready={canSubmit}>03 · Отправка</span>
+        </div>
         <Card className="p-4">
           <Field
             label="Описание"
@@ -120,7 +127,7 @@ export function SubmitWork() {
               maxLength={3500}
               onChange={(event) => setDescription(event.target.value)}
               placeholder="Что за проект и что сделано"
-              className="min-h-[150px]"
+              className="min-h-[110px]"
             />
           </Field>
         </Card>
@@ -163,7 +170,7 @@ export function SubmitWork() {
                   type="button"
                   aria-label="Удалить файл"
                   onClick={() => setFile(null)}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/[0.07] text-chrome-400 transition active:text-[#ff6961]"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/[0.07] text-chrome-400 transition active:text-[#e1e1e1]"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -173,7 +180,7 @@ export function SubmitWork() {
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
-              className="flex w-full flex-col items-center justify-center rounded-[18px] bg-[#1c1c1e] px-6 py-8 text-center transition active:bg-[#232326]"
+              className="optic flex w-full flex-col items-center justify-center rounded-[22px] px-6 py-4 text-center transition active:bg-[#262626]"
             >
               <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-white/[0.07]">
                 <UploadCloud className="h-5 w-5 text-chrome-200" />
@@ -211,8 +218,8 @@ export function SubmitWork() {
           className={cn(
             "flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-[13px]",
             hasMedia
-              ? "bg-[#30d158]/12 text-[#30d158]"
-              : "bg-[#1c1c1e] text-chrome-500",
+              ? "bg-[#e1e1e1]/12 text-[#e1e1e1]"
+              : "bg-[#1e1e1e] text-chrome-500",
           )}
         >
           {hasMedia ? (

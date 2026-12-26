@@ -32,7 +32,7 @@ export function PendingPage() {
         transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
         className="relative w-full max-w-sm"
       >
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#1c1c1e]">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#1e1e1e]">
           <Hourglass className="h-7 w-7 text-chrome-300" strokeWidth={1.8} />
         </div>
         <h1 className="mt-5 text-[28px] font-semibold leading-tight tracking-[-0.03em] text-white">

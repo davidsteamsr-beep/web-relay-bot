@@ -1,3 +1,4 @@
+import { Metal } from "../../components/Studio";
 import { Images } from "lucide-react";
 import { useState } from "react";
 import { PublicationCard } from "../../components/PublicationCard";
@@ -27,6 +28,7 @@ export function AdminPublications() {
     <div>
       <PageHeader
         title="Работы"
+        right={<Metal name="folder" size={56}/>}
         subtitle={`Всё, что отправили исполнители · ${formatNumber(total)}`}
       />
 

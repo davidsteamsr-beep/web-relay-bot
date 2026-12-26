@@ -32,7 +32,7 @@ interface ChartTooltipProps {
 function ChartTooltip({ active, payload, label, money }: ChartTooltipProps) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-xl bg-[#2c2c2e] px-3 py-2 shadow-xl">
+    <div className="rounded-xl bg-[#2e2e2e] px-3 py-2 shadow-xl">
       <p className="mb-1 text-[11px] text-chrome-500">{label}</p>
       {payload.map((entry, index) => (
         <p key={index} className="text-[12px] font-medium text-white">
@@ -71,7 +71,7 @@ export function SilverChart({
   if (empty) {
     return (
       <div className="flex items-center justify-center py-6">
-        <span className="rounded-full bg-[#1c1c1e] px-3 py-1.5 text-[12px] text-chrome-500">
+        <span className="rounded-full bg-[#1e1e1e] px-3 py-1.5 text-[12px] text-chrome-500">
           Пока нет данных
         </span>
       </div>
@@ -103,9 +103,9 @@ export function SilverChart({
           <AreaChart data={data} margin={{ top: 8, right: 2, bottom: 0, left: 0 }}>
             <defs>
               <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#94ffdf" stopOpacity={0.34} />
+                <stop offset="0%" stopColor="#e1e1e1" stopOpacity={0.34} />
                 <stop offset="55%" stopColor="#d4d4d4" stopOpacity={0.1} />
-                <stop offset="100%" stopColor="#94ffdf" stopOpacity={0} />
+                <stop offset="100%" stopColor="#e1e1e1" stopOpacity={0} />
               </linearGradient>
               <linearGradient id={secondaryGradientId} x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor="#8c8c8c" stopOpacity={0.18} />
@@ -129,7 +129,7 @@ export function SilverChart({
               type="monotone"
               dataKey={primaryKey}
               name={primaryLabel}
-              stroke="#85f6d5"
+              stroke="#e1e1e1"
               strokeWidth={1.6}
               fill={`url(#${gradientId})`}
               activeDot={{ r: 3.5, fill: "#fff", stroke: "rgba(255,255,255,0.25)", strokeWidth: 4 }}
@@ -139,9 +139,9 @@ export function SilverChart({
           <BarChart data={data} margin={{ top: 8, right: 2, bottom: 0, left: 0 }} barCategoryGap="38%">
             <defs>
               <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#94ffdf" stopOpacity={0.85} />
+                <stop offset="0%" stopColor="#e1e1e1" stopOpacity={0.85} />
                 <stop offset="60%" stopColor="#bdbdbd" stopOpacity={0.42} />
-                <stop offset="100%" stopColor="#94ffdf" stopOpacity={0.06} />
+                <stop offset="100%" stopColor="#e1e1e1" stopOpacity={0.06} />
               </linearGradient>
             </defs>
             {commonAxes}

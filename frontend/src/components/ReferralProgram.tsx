@@ -1,3 +1,4 @@
+import { Metal } from "./Studio";
 import { motion } from "framer-motion";
 import { Link2, Percent } from "lucide-react";
 import { api } from "../lib/api";
@@ -55,9 +56,7 @@ export function ReferralProgram({
                 </p>
                 <p className="mt-1.5 text-[13px] text-chrome-500">с каждой сделки</p>
               </div>
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/[0.07]">
-                <Percent className="h-4 w-4 text-chrome-200" strokeWidth={1.9} />
-              </span>
+              <Metal name="link" size={72}/>
             </div>
 
             <div className="mt-5 grid grid-cols-3 gap-2">
@@ -75,7 +74,7 @@ export function ReferralProgram({
             </p>
           </div>
 
-          <div className="overflow-hidden rounded-[18px] bg-[#1c1c1e]">
+          <div className="liquid-card overflow-hidden">
             <div className="flex items-center gap-3 px-4 py-3">
               <Link2 className="h-[18px] w-[18px] shrink-0 text-chrome-500" strokeWidth={1.8} />
               <span className="flex-1 text-[15px] text-white">Активные приглашённые</span>
@@ -97,7 +96,7 @@ export function ReferralProgram({
                 description="Отправьте ссылку — после первого входа человек появится здесь."
               />
             ) : (
-              <div className="overflow-hidden rounded-[18px] bg-[#1c1c1e]">
+              <div className="liquid-card overflow-hidden">
                 {data.invited.map((user) => (
                   <div
                     key={user.id}

@@ -205,7 +205,7 @@ function SettingRow({
       <p
         className={
           warning
-            ? "max-w-[55%] truncate text-[13px] font-medium text-[#ffd60a]"
+            ? "max-w-[55%] truncate text-[13px] font-medium text-[#e1e1e1]"
             : "max-w-[55%] truncate text-[13px] font-medium text-chrome-400"
         }
       >

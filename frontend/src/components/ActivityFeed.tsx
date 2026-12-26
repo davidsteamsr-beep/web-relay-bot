@@ -86,14 +86,14 @@ export function ActivityFeed({
   className?: string;
 }) {
   return (
-    <div className={cn("overflow-hidden rounded-[18px] bg-[#1c1c1e]", className)}>
+    <div className={cn("liquid-card timeline overflow-hidden", className)}>
       {items.map((item) => {
         const Icon = icons[item.action_type] ?? Activity;
         const description = describe(item);
         return (
           <div
             key={item.id}
-            className="flex items-start gap-3 border-b border-white/[0.06] px-4 py-3 last:border-b-0"
+            className="event flex items-start gap-3 border-b border-white/[0.06] px-4 py-3 last:border-b-0"
           >
             <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/[0.07]">
               <Icon className="h-4 w-4 text-chrome-300" strokeWidth={1.8} />

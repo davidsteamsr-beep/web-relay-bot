@@ -1,3 +1,6 @@
+import { useState } from "react";
+import { useDebounced } from "../../lib/useApi";
+import { SearchInput } from "../../components/ui";
 import { Images, Send } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { PublicationCard } from "../../components/PublicationCard";
@@ -14,10 +17,12 @@ import { formatNumber } from "../../lib/format";
 import { usePaged } from "../../lib/usePaged";
 
 export function ExecutorPublications() {
+  const [query,setQuery] = useState("");
+  const search = useDebounced(query.trim(),250);
   const navigate = useNavigate();
   const { items, total, loading, loadingMore, error, hasMore, loadMore, refresh } = usePaged(
-    (page) => api.publications({ page, page_size: 20 }),
-    "executor-works",
+    (page) => api.publications({ page, page_size: 20, search: search || undefined }),
+    "executor-works" + search,
   );
 
   return (
@@ -32,6 +37,7 @@ export function ExecutorPublications() {
         }
       />
 
+      <SearchInput className="mb-3" value={query} onChange={setQuery} placeholder="Поиск по работам"/>
       <Button
         full
         variant="ghost"
@@ -50,8 +56,8 @@ export function ExecutorPublications() {
         ) : items.length === 0 ? (
           <EmptyState
             icon={Images}
-            title="Работ ещё нет"
-            description="Отправьте первую работу — она сразу уйдёт в приватный канал агентства."
+            title={search ? "Ничего не найдено" : "Работ ещё нет"}
+            description={search ? "Попробуйте другой запрос." : "Отправьте первую работу в канал агентства."}
           />
         ) : (
           <>

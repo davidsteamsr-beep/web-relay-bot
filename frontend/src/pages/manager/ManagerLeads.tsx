@@ -1,3 +1,4 @@
+import { History, useLeadSearch } from "../../components/LeadTools";
 import { usePaged } from "../../lib/usePaged";
 import type { LeadList } from "../../lib/types";
 import { motion } from "framer-motion";
@@ -76,22 +77,22 @@ const RESULT_META: Record<CallResult, { label: string; icon: LucideIcon; tone: s
   NO_ANSWER: {
     label: "Не ответил",
     icon: PhoneMissed,
-    tone: "bg-[#ffd60a]/12 text-[#ffd60a]",
+    tone: "bg-[#e1e1e1]/12 text-[#e1e1e1]",
   },
   REFUSED: {
     label: "Отказался",
     icon: XCircle,
-    tone: "bg-[#ff453a]/12 text-[#ff6961]",
+    tone: "bg-[#e1e1e1]/12 text-[#e1e1e1]",
   },
   CALLBACK: {
     label: "Перезвонить",
     icon: PhoneOutgoing,
-    tone: "bg-[#0a84ff]/12 text-[#0a84ff]",
+    tone: "bg-[#e1e1e1]/12 text-[#e1e1e1]",
   },
   DEMO: {
     label: "Демо",
     icon: Handshake,
-    tone: "bg-[#30d158]/12 text-[#30d158]",
+    tone: "bg-[#e1e1e1]/12 text-[#e1e1e1]",
   },
 };
 
@@ -129,6 +130,7 @@ function LeadCard({
   onToggleNegotiating: () => void;
   savingNegotiating: boolean;
 }) {
+  const [expanded, setExpanded] = useState(false);
   const meta = STATUS_META[lead.status];
   const result = RESULT_META[lead.result];
   const ResultIcon = result.icon;
@@ -145,7 +147,7 @@ function LeadCard({
           className={cn(
             "flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] text-[15px] font-semibold tracking-[-0.02em]",
             lead.status === "SUCCESS"
-              ? "bg-[#30d158]/12 text-[#30d158] ring-1 ring-[#30d158]/20"
+              ? "bg-[#e1e1e1]/12 text-[#e1e1e1] ring-1 ring-[#e1e1e1]/20"
               : lead.status === "CLOSED"
                 ? "bg-white/[0.04] text-chrome-500 ring-1 ring-white/[0.06]"
                 : "bg-[linear-gradient(180deg,rgba(255,255,255,0.16),rgba(255,255,255,0.04))] text-white ring-1 ring-white/[0.1]",
@@ -174,7 +176,7 @@ function LeadCard({
                 </span>
               ) : null}
               {lead.negotiating ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#30d158]/12 px-2 py-0.5 text-[11px] font-semibold text-[#30d158]">
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#e1e1e1]/12 px-2 py-0.5 text-[11px] font-semibold text-[#e1e1e1]">
                   <Check className="h-3 w-3" strokeWidth={3.2} />
                   Переговариваем
                 </span>
@@ -228,8 +230,12 @@ function LeadCard({
         </div>
       ) : null}
 
+      <button className="lead-details" aria-expanded={expanded} type="button" onClick={() => {
+        haptic("light"); setExpanded(!expanded);
+      }}>{expanded ? "Свернуть" : lead.note ? "Заметка и история" : "Детали и история"}<span>{expanded ? "−" : "+"}</span></button>
+      {expanded && <motion.div initial={{ opacity: .6, y: -4 }} animate={{ opacity: 1, y: 0 }} transition={{duration:.16}}>
       {lead.contact_person || lead.messenger_label ? (
-        <div className="mt-3 space-y-1.5 rounded-xl bg-[#1c1c1e] px-3 py-2.5">
+        <div className="mt-3 space-y-1.5 rounded-xl bg-[#1e1e1e] px-3 py-2.5">
           {lead.contact_person ? (
             <p className="flex items-center gap-2 text-[12.5px] text-chrome-300">
               <UserRound className="h-3.5 w-3.5 shrink-0 text-chrome-500" strokeWidth={2} />
@@ -249,7 +255,7 @@ function LeadCard({
       ) : null}
 
       {lead.status === "SUCCESS" && lead.deal_amount != null ? (
-        <div className="mt-3 rounded-xl bg-[#30d158]/10 px-3 py-2.5">
+        <div className="mt-3 rounded-xl bg-[#e1e1e1]/10 px-3 py-2.5">
           <div className="flex items-baseline justify-between gap-3">
             <div className="min-w-0">
               <p className="text-[11px] font-medium uppercase tracking-[0.05em] text-chrome-500">
@@ -263,7 +269,7 @@ function LeadCard({
               <p className="text-[11px] font-medium uppercase tracking-[0.05em] text-chrome-500">
                 Ваша комиссия {lead.commission_percent}%
               </p>
-              <p className="mt-0.5 text-[16px] font-semibold tabular-nums text-[#30d158]">
+              <p className="mt-0.5 text-[16px] font-semibold tabular-nums text-[#e1e1e1]">
                 {formatMoney(lead.commission_amount)}
               </p>
             </div>
@@ -276,18 +282,8 @@ function LeadCard({
         </div>
       ) : null}
 
-      {lead.note ? (
-        <p className="mt-3 line-clamp-3 whitespace-pre-line text-[13px] leading-relaxed text-chrome-400">
-          {lead.note}
-        </p>
-      ) : null}
-
-      <div className="hairline-dotted mt-3.5" />
-      <p className="mt-2.5 truncate text-[11.5px] text-chrome-600">
-        {lead.status_changed_at
-          ? `Статус обновлён ${relativeTime(lead.status_changed_at)}`
-          : `Создан ${relativeTime(lead.created_at)}`}
-      </p>
+        <History lead={lead}/>
+      </motion.div>}
     </motion.article>
   );
 }
@@ -360,6 +356,7 @@ export function ManagerLeads() {
 
   const meta = STATUS_META[status];
   const hasMore = items.length < total;
+  const { search, results } = useLeadSearch(items, total, loading || loadingMore, loadMore);
   const emptyTitle =
     status === "ACTIVE" && resultFilter === "DEMO"
       ? "Демо-лидов нет"
@@ -377,6 +374,7 @@ export function ManagerLeads() {
     <div>
       <PageHeader title="Мои лиды" subtitle="Демо и перезвоны в работе, закрытые — сразу" />
 
+      {search}
       <Segmented
         options={STATUS_ORDER.map((value) => ({
           value,
@@ -406,10 +404,7 @@ export function ManagerLeads() {
         </div>
       ) : null}
 
-      <p className="mt-3 px-1 text-[12px] leading-snug text-chrome-500">
-        Статус ставится автоматически: «не ответил» и «отказался» — в закрытые, «демо» и
-        «перезвонить» — в активные. Администратор может поправить категорию.
-      </p>
+
 
       <div className="mt-4 space-y-2.5">
         {loading ? (
@@ -420,7 +415,8 @@ export function ManagerLeads() {
           <EmptyState icon={meta.icon} title={emptyTitle} description={emptyDescription} />
         ) : (
           <>
-            {items.map((lead, index) => (
+            {!results.length && <p className="p-3 text-center text-sm">{hasMore ? "Поиск по страницам списка" : "Совпадений нет"}</p>}
+            {results.map((lead, index) => (
               <LeadCard
                 key={lead.id}
                 lead={lead}
@@ -430,7 +426,7 @@ export function ManagerLeads() {
               />
             ))}
             {error ? (
-              <p className="px-2 py-1 text-center text-[12px] text-[#ff6961]">{error}</p>
+              <p className="px-2 py-1 text-center text-[12px] text-[#e1e1e1]">{error}</p>
             ) : null}
             <LoadMore
               hasMore={hasMore}

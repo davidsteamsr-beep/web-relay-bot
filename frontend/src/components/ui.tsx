@@ -43,7 +43,7 @@ const buttonVariants: Record<ButtonVariant, string> = {
   metal: "btn-metal",
   ghost: "btn-ghost",
   danger:
-    "inline-flex items-center justify-center gap-2 rounded-xl bg-[#ff453a]/12 text-[#ff6961] transition hover:bg-[#ff453a]/18 active:scale-[0.98]",
+    "inline-flex items-center justify-center gap-2 rounded-xl bg-[#e1e1e1]/12 text-[#e1e1e1] transition hover:bg-[#e1e1e1]/18 active:scale-[0.98]",
   plain: "inline-flex items-center justify-center gap-2 text-chrome-300 transition hover:text-white",
 };
 
@@ -215,9 +215,9 @@ type BadgeTone = "neutral" | "silver" | "success" | "warn" | "danger" | "outline
 const badgeTones: Record<BadgeTone, string> = {
   neutral: "bg-white/[0.08] text-chrome-200",
   silver: "bg-white/[0.14] text-white",
-  success: "bg-[#30d158]/15 text-[#30d158]",
-  warn: "bg-[#ffd60a]/15 text-[#ffd60a]",
-  danger: "bg-[#ff453a]/15 text-[#ff6961]",
+  success: "bg-[#e1e1e1]/15 text-[#e1e1e1]",
+  warn: "bg-[#e1e1e1]/15 text-[#e1e1e1]",
+  danger: "bg-[#e1e1e1]/15 text-[#e1e1e1]",
   outline: "border border-white/[0.12] text-chrome-400",
 };
 
@@ -283,7 +283,7 @@ export function Avatar({
   return (
     <div
       className={cn(
-        "relative shrink-0 overflow-hidden rounded-full bg-[#3a3a3c] ring-1 ring-white/10",
+        "relative shrink-0 overflow-hidden rounded-full bg-[#3c3c3c] ring-1 ring-white/10",
         avatarSizes[size],
         className,
       )}
@@ -332,7 +332,7 @@ export function StatCard({
       onClick={onClick}
       className={cn(
         "liquid-card group p-4",
-        onClick && "cursor-pointer transition duration-200 hover:bg-[#232326] active:scale-[0.985]",
+        onClick && "cursor-pointer transition duration-200 hover:bg-[#262626] active:scale-[0.985]",
         className,
       )}
     >
@@ -456,7 +456,7 @@ export function Field({
       {label ? <span className="mb-2 block text-[13px] font-medium text-chrome-300">{label}</span> : null}
       {children}
       {error ? (
-        <span className="mt-1.5 block text-[12px] text-[#ff6961]">{error}</span>
+        <span className="mt-1.5 block text-[12px] text-[#e1e1e1]">{error}</span>
       ) : hint ? (
         <span className="mt-1.5 block text-[12px] leading-snug text-chrome-600">{hint}</span>
       ) : null}
@@ -514,7 +514,7 @@ export function Toggle({
         }}
         className={cn(
           "relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors duration-200",
-          checked ? "bg-[#30d158]" : "bg-[#39393d]",
+          checked ? "bg-[#e1e1e1]" : "bg-[#3d3d3d]",
         )}
       >
         <motion.span
@@ -543,7 +543,7 @@ export function SearchInput({
 }) {
   return (
     <div className={cn("relative", className)}>
-      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-chrome-500" />
+      <Search className="pointer-events-none z-10 absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-chrome-500" />
       <input
         value={value}
         onChange={(event) => onChange(event.target.value)}
@@ -597,7 +597,7 @@ export function Segmented<T extends string>({
               "studio-segment relative shrink-0 whitespace-nowrap rounded-full px-3.5 py-[7px] text-[13px] font-medium transition",
               active
                 ? "bg-white text-black"
-                : "bg-[#1c1c1e] text-chrome-400 hover:text-white",
+                : "bg-[#1e1e1e] text-chrome-400 hover:text-white",
             )}
           >
             {option.label}
@@ -634,7 +634,7 @@ export function FilterChip({
         "studio-segment shrink-0 rounded-full px-3.5 py-[7px] text-[13px] font-medium transition",
         active
           ? "bg-white text-black"
-          : "bg-[#1c1c1e] text-chrome-400 hover:text-white",
+          : "bg-[#1e1e1e] text-chrome-400 hover:text-white",
       )}
     >
       {children}
@@ -681,7 +681,7 @@ export function CopyField({
   };
 
   return (
-    <div className={cn("rounded-[14px] bg-[#1c1c1e] px-3.5 py-2.5", className)}>
+    <div className={cn("optic rounded-[20px] px-4 py-3", className)}>
       {label ? <p className="mb-1 text-[12px] text-chrome-500">{label}</p> : null}
       {value ? (
         <div className="flex items-center gap-2">
@@ -692,7 +692,7 @@ export function CopyField({
             className={cn(
               "flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12px] font-semibold transition active:scale-95",
               copied
-                ? "bg-[#30d158]/15 text-[#30d158]"
+                ? "bg-[#e1e1e1]/15 text-[#e1e1e1]"
                 : "bg-white text-black",
             )}
           >

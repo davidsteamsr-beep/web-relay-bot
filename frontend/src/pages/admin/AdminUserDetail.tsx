@@ -226,7 +226,7 @@ export function AdminUserDetail() {
         </div>
       </motion.div>
 
-      <div className="mt-5 overflow-hidden rounded-[18px] bg-[#1c1c1e]">
+      <div className="mt-5 overflow-hidden rounded-[18px] bg-[#1e1e1e]">
         <InfoRow label="Telegram ID" value={data.telegram_id ?? "не привязан"} mono />
         <InfoRow label="В системе с" value={formatFullDate(data.created_at)} />
         <InfoRow
@@ -235,7 +235,7 @@ export function AdminUserDetail() {
         />
       </div>
 
-      <div className="mt-2 overflow-hidden rounded-[18px] bg-[#1c1c1e]">
+      <div className="mt-2 overflow-hidden rounded-[18px] bg-[#1e1e1e]">
         <LinkRow
           icon={Users}
           label="Приглашённые"
@@ -259,7 +259,7 @@ export function AdminUserDetail() {
       {data.referrer ? (
         <Link
           to={`/users/${data.referrer.id}`}
-          className="mt-2 flex items-center gap-3 rounded-[18px] bg-[#1c1c1e] px-4 py-3 transition active:scale-[0.99]"
+          className="mt-2 flex items-center gap-3 rounded-[18px] bg-[#1e1e1e] px-4 py-3 transition active:scale-[0.99]"
         >
           <UserPlus className="h-4 w-4 shrink-0 text-chrome-500" />
           <div className="min-w-0 flex-1">
@@ -271,7 +271,7 @@ export function AdminUserDetail() {
           <ChevronRight className="h-4 w-4 shrink-0 text-chrome-600" />
         </Link>
       ) : (
-        <div className="mt-2 flex items-center gap-2.5 rounded-[18px] bg-[#1c1c1e] px-4 py-3 text-[13px] text-chrome-500">
+        <div className="mt-2 flex items-center gap-2.5 rounded-[18px] bg-[#1e1e1e] px-4 py-3 text-[13px] text-chrome-500">
           <Link2 className="h-4 w-4 shrink-0" />
           Без реферера
         </div>
@@ -296,7 +296,7 @@ export function AdminUserDetail() {
               className={
                 active
                   ? "shrink-0 whitespace-nowrap rounded-full bg-white px-3.5 py-[7px] text-[13px] font-medium text-black"
-                  : "shrink-0 whitespace-nowrap rounded-full bg-[#1c1c1e] px-3.5 py-[7px] text-[13px] font-medium text-chrome-400 transition active:bg-[#232326]"
+                  : "shrink-0 whitespace-nowrap rounded-full bg-[#1e1e1e] px-3.5 py-[7px] text-[13px] font-medium text-chrome-400 transition active:bg-[#262626]"
               }
             >
               {item.label}
@@ -329,7 +329,7 @@ export function AdminUserDetail() {
                 className={
                   active
                     ? "flex w-full items-center gap-3 rounded-2xl bg-white/[0.07] px-4 py-3 text-left"
-                    : "flex w-full items-center gap-3 rounded-2xl bg-[#2c2c2e] px-4 py-3 text-left transition active:bg-[#3a3a3c] disabled:opacity-50"
+                    : "flex w-full items-center gap-3 rounded-2xl bg-[#2e2e2e] px-4 py-3 text-left transition active:bg-[#3c3c3c] disabled:opacity-50"
                 }
               >
                 <span className="min-w-0 flex-1">
@@ -362,12 +362,12 @@ export function AdminUserDetail() {
             type="button"
             disabled={isSelf || blocking}
             onClick={() => void toggleBlock()}
-            className="flex w-full items-center gap-3 rounded-2xl bg-[#2c2c2e] px-4 py-3.5 text-left transition active:bg-[#3a3a3c] disabled:opacity-40"
+            className="flex w-full items-center gap-3 rounded-2xl bg-[#2e2e2e] px-4 py-3.5 text-left transition active:bg-[#3c3c3c] disabled:opacity-40"
           >
             {data.is_blocked ? (
-              <UserRoundCheck className="h-[18px] w-[18px] text-[#30d158]" />
+              <UserRoundCheck className="h-[18px] w-[18px] text-[#e1e1e1]" />
             ) : (
-              <Ban className="h-[18px] w-[18px] text-[#ff6961]" />
+              <Ban className="h-[18px] w-[18px] text-[#e1e1e1]" />
             )}
             <span className="flex-1 text-[15px] font-medium text-white">
               {data.is_blocked ? "Разблокировать" : "Заблокировать"}
@@ -381,10 +381,10 @@ export function AdminUserDetail() {
               setMoreOpen(false);
               setConfirmDelete(true);
             }}
-            className="flex w-full items-center gap-3 rounded-2xl bg-[#ff453a]/12 px-4 py-3.5 text-left transition active:bg-[#ff453a]/20 disabled:opacity-40"
+            className="flex w-full items-center gap-3 rounded-2xl bg-[#e1e1e1]/12 px-4 py-3.5 text-left transition active:bg-[#e1e1e1]/20 disabled:opacity-40"
           >
-            <Trash2 className="h-[18px] w-[18px] text-[#ff6961]" />
-            <span className="flex-1 text-[15px] font-medium text-[#ff6961]">Удалить профиль</span>
+            <Trash2 className="h-[18px] w-[18px] text-[#e1e1e1]" />
+            <span className="flex-1 text-[15px] font-medium text-[#e1e1e1]">Удалить профиль</span>
           </button>
         </div>
         {isSelf ? (
@@ -440,7 +440,7 @@ function ProfileAction({
       onClick={onClick}
       className="flex flex-col items-center gap-1.5 rounded-2xl py-1 transition active:scale-95 disabled:opacity-40"
     >
-      <span className="flex h-[54px] w-[54px] items-center justify-center rounded-full bg-[#1c1c1e]">
+      <span className="flex h-[54px] w-[54px] items-center justify-center rounded-full bg-[#1e1e1e]">
         <Icon className="h-[21px] w-[21px] text-white" strokeWidth={1.8} />
       </span>
       <span className="text-[12px] font-medium text-chrome-400">{label}</span>

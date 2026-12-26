@@ -55,7 +55,7 @@ export function AdminActivity() {
       />
 
       {userId ? (
-        <div className="mb-3 flex items-center gap-2 rounded-2xl bg-[#1c1c1e] px-3 py-2.5">
+        <div className="mb-3 flex items-center gap-2 rounded-2xl bg-[#1e1e1e] px-3 py-2.5">
           <Filter className="h-4 w-4 shrink-0 text-chrome-500" />
           <p className="min-w-0 flex-1 truncate text-[13px] text-chrome-300">
             <span className="text-white">

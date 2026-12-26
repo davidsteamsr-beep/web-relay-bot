@@ -31,7 +31,7 @@ export function UserCard({
       }}
       className={cn(
         "liquid-card flex items-center gap-3 rounded-[18px] px-3 py-2.5",
-        interactive && "cursor-pointer transition duration-200 hover:bg-[#232326] active:scale-[0.99]",
+        interactive && "cursor-pointer transition duration-200 hover:bg-[#262626] active:scale-[0.99]",
         className,
       )}
     >
@@ -40,7 +40,7 @@ export function UserCard({
         <div className="flex items-center gap-1.5">
           <p className="truncate text-[15px] font-semibold text-white">{name}</p>
           {user.is_blocked ? (
-            <UserRoundX className="h-3.5 w-3.5 shrink-0 text-[#ff6961]" />
+            <UserRoundX className="h-3.5 w-3.5 shrink-0 text-[#e1e1e1]" />
           ) : null}
         </div>
         <p className="mt-0.5 truncate text-[13px] text-chrome-500">

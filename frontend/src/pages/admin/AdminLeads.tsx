@@ -1,3 +1,4 @@
+import { History, useLeadSearch } from "../../components/LeadTools";
 import { useApi } from "../../lib/useApi";
 import { usePaged } from "../../lib/usePaged";
 import type { LeadList } from "../../lib/types";
@@ -176,7 +177,7 @@ function DealSheet({
           />
         </Field>
 
-        <div className="rounded-xl bg-[#30d158]/10 px-3.5 py-3">
+        <div className="rounded-xl bg-[#e1e1e1]/10 px-3.5 py-3">
           <div className="flex items-baseline justify-between gap-3">
             <div className="min-w-0">
               <p className="text-[11px] font-medium uppercase tracking-[0.05em] text-chrome-500">
@@ -190,7 +191,7 @@ function DealSheet({
               <p className="text-[11px] font-medium uppercase tracking-[0.05em] text-chrome-500">
                 Комиссия 25%
               </p>
-              <p className="mt-0.5 text-[17px] font-semibold tabular-nums text-[#30d158]">
+              <p className="mt-0.5 text-[17px] font-semibold tabular-nums text-[#e1e1e1]">
                 {valid ? formatMoney(commission) : "—"}
               </p>
             </div>
@@ -262,7 +263,7 @@ function LeadRow({
             <span className="text-chrome-800">·</span>
             <span className="shrink-0">{relativeTime(lead.created_at)}</span>
             {lead.negotiating ? (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#30d158]/12 px-2 py-0.5 text-[11px] font-semibold text-[#30d158]">
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#e1e1e1]/12 px-2 py-0.5 text-[11px] font-semibold text-[#e1e1e1]">
                 <Check className="h-3 w-3" strokeWidth={3.2} />
                 Переговариваем
               </span>
@@ -336,21 +337,10 @@ function LeadRow({
                 </p>
               ) : null}
 
-              {lead.note ? (
-                <p className="whitespace-pre-line rounded-xl bg-[#1c1c1e] px-3 py-2.5 text-[12.5px] leading-relaxed text-chrome-300">
-                  {truncate(lead.note, 600)}
-                </p>
-              ) : null}
-
-              <p className="text-[11.5px] text-chrome-600">
-                {formatDate(lead.created_at)}
-                {lead.status_changed_at
-                  ? ` · статус ${relativeTime(lead.status_changed_at)}`
-                  : ""}
-              </p>
+              <History lead={lead}/>
 
               {lead.status === "SUCCESS" && lead.deal_amount != null ? (
-                <div className="rounded-xl bg-[#30d158]/10 px-3 py-2.5">
+                <div className="rounded-xl bg-[#e1e1e1]/10 px-3 py-2.5">
                   <div className="flex items-baseline justify-between gap-3">
                     <div className="min-w-0">
                       <p className="text-[11px] font-medium uppercase tracking-[0.05em] text-chrome-500">
@@ -364,7 +354,7 @@ function LeadRow({
                       <p className="text-[11px] font-medium uppercase tracking-[0.05em] text-chrome-500">
                         Комиссия {lead.commission_percent}%
                       </p>
-                      <p className="mt-0.5 text-[16px] font-semibold tabular-nums text-[#30d158]">
+                      <p className="mt-0.5 text-[16px] font-semibold tabular-nums text-[#e1e1e1]">
                         {formatMoney(lead.commission_amount)}
                       </p>
                     </div>
@@ -458,9 +448,9 @@ function LeadRow({
                           "rounded-xl px-2 py-2.5 text-[12.5px] font-semibold transition active:scale-[0.98] disabled:opacity-60",
                           active
                             ? status === "SUCCESS"
-                              ? "bg-[#30d158] text-black"
+                              ? "bg-[#e1e1e1] text-black"
                               : status === "CLOSED"
-                                ? "bg-[#ff453a] text-white"
+                                ? "bg-[#e1e1e1] text-white"
                                 : "bg-white text-black"
                             : "bg-white/[0.06] text-chrome-300 hover:bg-white/[0.1]",
                         )}
@@ -483,7 +473,7 @@ function LeadRow({
                   haptic("light");
                   onDelete();
                 }}
-                className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#ff453a]/10 px-3 py-2.5 text-[12.5px] font-semibold text-[#ff6961] transition active:bg-[#ff453a]/20 disabled:opacity-60"
+                className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#e1e1e1]/10 px-3 py-2.5 text-[12.5px] font-semibold text-[#e1e1e1] transition active:bg-[#e1e1e1]/20 disabled:opacity-60"
               >
                 <Trash2 className="h-3.5 w-3.5" strokeWidth={2.2} />
                 {deleting ? "Удаляем…" : "Удалить лид"}
@@ -682,6 +672,7 @@ export function AdminLeads() {
   }, [status, resultFilter]);
 
   const hasMore = items.length < total;
+  const { search, results } = useLeadSearch(items, total, loading || loadingMore, loadMore);
 
   return (
     <div>
@@ -695,6 +686,7 @@ export function AdminLeads() {
         }
       />
 
+      {search}
       <Segmented
         options={STATUSES.map((value) => ({
           value,
@@ -739,7 +731,7 @@ export function AdminLeads() {
                     haptic("light");
                     setClearOpen(true);
                   }}
-                  className="flex items-center gap-1 text-[12px] font-medium text-[#ff6961] transition active:text-[#ff8f89]"
+                  className="flex items-center gap-1 text-[12px] font-medium text-[#e1e1e1] transition active:text-[#e1e1e1]"
                 >
                   <Trash2 className="h-3.5 w-3.5" strokeWidth={2.2} />
                   Удалить все
@@ -780,7 +772,8 @@ export function AdminLeads() {
           <EmptyState icon={Target} title={emptyMeta.title} description={emptyMeta.description} />
         ) : (
           <>
-            {items.map((lead) => (
+            {!results.length && <p className="p-3 text-center text-sm">{hasMore ? "Поиск по страницам списка" : "Совпадений нет"}</p>}
+            {results.map((lead) => (
               <LeadRow
                 key={lead.id}
                 lead={lead}
@@ -800,7 +793,7 @@ export function AdminLeads() {
               />
             ))}
             {error ? (
-              <p className="px-2 py-1 text-center text-[12px] text-[#ff6961]">{error}</p>
+              <p className="px-2 py-1 text-center text-[12px] text-[#e1e1e1]">{error}</p>
             ) : null}
             <LoadMore
               hasMore={hasMore}

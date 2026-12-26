@@ -7,6 +7,10 @@ import { PendingPage } from "./PendingPage";
  * после одобрения — экран ожидания роли.
  */
 export function NewUserGate() {
+  return <><span className="coin-dock onboarding-coin" aria-hidden/><Community /></>;
+}
+
+function Community() {
   const { data, status, refreshing, reload } = useCommunity();
 
   if (status === "loading") return <CommunityLoading />;

@@ -28,7 +28,7 @@ export function useAmbientVideo(ref: RefObject<HTMLVideoElement | null>, reduced
     const timers: number[] = [];
 
     const play = () => {
-      if (stopped || !video.paused) return;
+      if (stopped || document.hidden || !video.paused) return;
       const attempt = video.play();
       if (attempt) attempt.catch(() => {});
     };
@@ -47,6 +47,7 @@ export function useAmbientVideo(ref: RefObject<HTMLVideoElement | null>, reduced
 
     const onVisible = () => {
       if (document.visibilityState === "visible") play();
+      else video.pause();
     };
     document.addEventListener("visibilitychange", onVisible);
 

@@ -10,16 +10,23 @@ function displacement(w: number, h: number, radius: number) {
   if (!ctx) return "";
   const map = ctx.createImageData(w, h);
   const r = Math.min(radius, w / 2, h / 2);
-  const bevel = Math.min(12, h / 4);
+  const bevel = Math.min(24, h * .33, w * .33);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
+      if (x > r + bevel && x < w - r - bevel && y > bevel && y < h - bevel) {
+        const i = (y*w+x)*4;
+        map.data[i] = map.data[i+1] = 128;
+        map.data[i+3] = 255;
+        continue;
+      }
       const dx = x + .5 - w / 2;
       const dy = y + .5 - h / 2;
       const a = Math.abs(dx) - w / 2 + r;
       const b = Math.abs(dy) - h / 2 + r;
       const len = Math.hypot(Math.max(a, 0), Math.max(b, 0));
       const d = r - len - Math.min(Math.max(a, b), 0);
-      const bend = 115 * Math.pow(1 - Math.min(1, Math.max(0, d / bevel)), 2);
+      const t = Math.max(0, Math.min(1, d / bevel));
+      const bend = 124 * (1 - t) ** 2 * (1 + t * 1.7);
       const nx = len ? Math.max(a, 0) / len : Number(a > b);
       const ny = len ? Math.max(b, 0) / len : Number(b >= a);
       const i = (y * w + x) * 4;
@@ -40,26 +47,35 @@ export function Lenses() {
 
     const defs = document.getElementById("relay-lenses")!;
     const seen = new Set<HTMLElement>();
-    const selector = [".tabbar", ".btn-metal", ".btn-ghost", "button.studio-hero",
-      "button.liquid-card", "a.liquid-card", ".studio-icon", ".studio-segment",
-      ".contact-row:first-child"].join(",");
+    const selector = [".tabbar", ".studio-pill", ".btn-metal", ".btn-ghost", ".studio-hero",
+      ".liquid-card", ".studio-icon", ".studio-segment", ".input-dark", ".optic"].join(",");
+    function evict() {
+      const active = new Set(Array.from(seen, el => el.style.getPropertyValue("--lens")));
+      for (const filter of defs.children) {
+        if (!active.has("url(#" + filter.id + ")")) {
+          filter.remove();
+          return;
+        }
+      }
+    }
     const resize = new ResizeObserver(entries => {
       for (const { target } of entries) {
         const el = target as HTMLElement;
         const w = el.offsetWidth, h = el.offsetHeight;
         el.style.removeProperty("--lens");
-        if (!w || !h || w*h > 160000) continue;
+        if (!w || !h || w*h > 190000) continue;
         const r = Math.round(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0);
         const id = ["lens", w, h, r].join("-");
         if (!document.getElementById(id)) {
-          if (defs.childElementCount >= 32) continue;
+          if (defs.childElementCount >= 24) evict();
+          if (defs.childElementCount >= 24) continue;
           const url = displacement(w, h, r);
           if (!url) continue;
           const filter = document.createElementNS("http://www.w3.org/2000/svg", "filter");
           filter.id = id;
           filter.setAttribute("color-interpolation-filters", "sRGB");
           filter.innerHTML = '<feImage x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" href="' + url + '" result="map"/>' +
-            '<feDisplacementMap in="SourceGraphic" in2="map" scale="19" xChannelSelector="R" yChannelSelector="G"/>';
+            '<feDisplacementMap in="SourceGraphic" in2="map" scale="42" xChannelSelector="R" yChannelSelector="G"/>';
           filter.setAttribute("x","0%");
           filter.setAttribute("y","0%");
           filter.setAttribute("width","100%");
@@ -91,6 +107,24 @@ export function Lenses() {
         viewport.observe(el);
       });
     };
+    let touched: HTMLElement | null = null;
+    const release = () => {
+      touched?.removeAttribute("data-touch");
+      touched = null;
+    };
+    const press = (event: PointerEvent) => {
+      release();
+      if (!(event.target instanceof Element)) return;
+      touched = event.target.closest<HTMLElement>(selector);
+      if (!touched) return;
+      const rect = touched.getBoundingClientRect();
+      touched.style.setProperty("--hx", (event.clientX - rect.left) + "px");
+      touched.style.setProperty("--hy", (event.clientY - rect.top) + "px");
+      touched.dataset.touch = "true";
+    };
+    document.addEventListener("pointerdown", press, { passive: true });
+    document.addEventListener("pointerup", release);
+    document.addEventListener("pointercancel", release);
     scan();
     // Ignore text changes, chart frames and SVG additions.
     const changes = new MutationObserver(records => {
@@ -99,6 +133,9 @@ export function Lenses() {
     });
     changes.observe(document.body, { childList: true, subtree: true });
     return () => {
+      document.removeEventListener("pointerdown", press);
+      document.removeEventListener("pointerup", release);
+      document.removeEventListener("pointercancel", release);
       changes.disconnect();
       viewport.disconnect();
       resize.disconnect();

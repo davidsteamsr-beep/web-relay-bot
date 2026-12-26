@@ -36,6 +36,7 @@ export function AdminBases() {
   const [clearing, setClearing] = useState(false);
 
   const managers = data?.managers ?? [];
+  const [bySize, setBySize] = useState(false);
   const withBase = useMemo(
     () => managers.filter((item) => item.count > 0).length,
     [managers],
@@ -188,6 +189,8 @@ export function AdminBases() {
           </div>
 
           <div className="space-y-2.5">
+            {managers.length > 1 && <button className="btn-ghost px-4 text-sm" aria-pressed={bySize}
+              onClick={() => setBySize(!bySize)}>{bySize ? "Исходный порядок" : "Сначала большие базы"}</button>}
             {managers.length === 0 ? (
               <EmptyState
                 icon={Users}
@@ -195,7 +198,7 @@ export function AdminBases() {
                 description="Назначьте роль «Менеджер» в карточке пользователя и выдайте номера командой /send."
               />
             ) : (
-              managers.map((entry) => (
+              (bySize ? [...managers].sort((a,b) => b.count-a.count) : managers).map((entry) => (
                 <div key={entry.manager.id} className="liquid-card flex items-center gap-2 p-3">
                   <button
                     type="button"
@@ -230,7 +233,7 @@ export function AdminBases() {
                         haptic("light");
                         setClearTarget(entry);
                       }}
-                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-chrome-400 transition active:bg-[#ff453a]/15 active:text-[#ff6961] disabled:opacity-50"
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-chrome-400 transition active:bg-[#e1e1e1]/15 active:text-[#e1e1e1] disabled:opacity-50"
                     >
                       <Trash2 className="h-[17px] w-[17px]" strokeWidth={2} />
                     </button>
@@ -288,7 +291,7 @@ export function AdminBases() {
         {active ? (
           <div className="space-y-2">
             {confirming ? (
-              <p className="rounded-xl bg-[#ff453a]/10 px-3.5 py-3 text-[12.5px] leading-snug text-[#ff9f9a]">
+              <p className="rounded-xl bg-[#e1e1e1]/10 px-3.5 py-3 text-[12.5px] leading-snug text-[#e1e1e1]">
                 Удаляем {plural(total, "номер", "номера", "номеров")} из базы{" "}
                 {displayName(active.manager)} — восстановить не получится.
               </p>
@@ -301,7 +304,7 @@ export function AdminBases() {
                 <div className="h-14 animate-pulse rounded-xl bg-white/[0.03]" />
               </div>
             ) : listError ? (
-              <p className="py-3 text-center text-[12.5px] text-[#ff6961]">{listError}</p>
+              <p className="py-3 text-center text-[12.5px] text-[#e1e1e1]">{listError}</p>
             ) : items.length === 0 ? (
               <p className="rounded-xl bg-black/20 px-3.5 py-4 text-center text-[13px] leading-snug text-chrome-500">
                 База пуста — админ выдаёт номера командой /send.
@@ -327,7 +330,7 @@ export function AdminBases() {
                       aria-label={`Удалить ${contact.business_name}`}
                       disabled={deletingId !== null}
                       onClick={() => void removeContact(contact)}
-                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-chrome-500 transition active:bg-[#ff453a]/15 active:text-[#ff6961] disabled:opacity-50"
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-chrome-500 transition active:bg-[#e1e1e1]/15 active:text-[#e1e1e1] disabled:opacity-50"
                     >
                       <Trash2 className="h-4 w-4" strokeWidth={2} />
                     </button>

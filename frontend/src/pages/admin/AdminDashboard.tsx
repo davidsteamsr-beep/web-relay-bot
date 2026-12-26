@@ -1,3 +1,5 @@
+import { Metal, Counter } from "../../components/Studio";
+import { ActivityFeed } from "../../components/ActivityFeed";
 import { motion } from "framer-motion";
 import { ArrowUpRight, BarChart3, Images, Link2, Phone, Target, Users } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
@@ -48,7 +50,7 @@ export function AdminDashboard() {
               <div className="min-w-0">
                 <p className="text-[12.5px] font-medium text-chrome-500">Лиды в работе</p>
                 <p className="stat-value mt-1.5 text-[40px] leading-none">
-                  {formatNumber(data.totals.leads_active)}
+                  <Counter value={data.totals.leads_active}/>
                 </p>
               </div>
               <span className="shrink-0 rounded-full border border-white/[0.12] px-2.5 py-1 text-[11px] font-semibold text-chrome-300">
@@ -83,7 +85,7 @@ export function AdminDashboard() {
                         transition={{ duration: 0.32, delay: index * 0.018, ease: [0.2, 0.8, 0.2, 1] }}
                         style={{
                           backgroundColor: value
-                            ? `rgba(164,255,218,${0.26 + Math.pow(ratio, 0.6) * 0.56})`
+                            ? `rgba(255,255,255,${0.26 + Math.pow(ratio, 0.6) * 0.56})`
                             : "rgba(255,255,255,0.045)",
                         }}
                         className="h-14 w-full origin-bottom rounded-[5px]"
@@ -102,6 +104,31 @@ export function AdminDashboard() {
             </div>
           </motion.div>
 
+          <section>
+            <SectionHeader title="Воронка" action={<Link className="text-xs" to="/lead-stats">Команда и планы ↗</Link>}/>
+            <Link to="/leads" className="liquid-card funnel">
+              {[
+                ["В базе",data.totals.base_contacts],["Активные",data.totals.leads_active],
+                ["Успешные",data.totals.leads_success],["Закрытые",data.totals.leads_closed],
+              ].map(([label,count]) => (
+                <div key={label}><span>{label}</span>
+                  <i><motion.span initial={{scaleX:0}} animate={{scaleX:Number(count)/Math.max(1,
+                    data.totals.base_contacts,data.totals.leads_active,data.totals.leads_success,data.totals.leads_closed)}}
+                    transition={{duration:.38, ease:"easeOut"}}/></i><b><Counter value={Number(count)}/></b>
+                </div>
+              ))}
+            </Link>
+          </section>
+          <div className="shortcuts">
+            <Link to="/bases" className="liquid-card"><Metal name="stack"/>Базы</Link>
+            <Link to="/lead-stats" className="liquid-card"><Metal name="bars"/>Планы</Link>
+            <Link to="/activity" className="liquid-card"><Metal name="folder"/>Журнал</Link>
+          </div>
+          <section>
+            <SectionHeader title="Лента команды" action={<Link className="text-xs" to="/activity">Все ↗</Link>}/>
+            {data.recent_activity.length ? <ActivityFeed items={data.recent_activity.slice(0,3)} showUser/> :
+              <p className="text-sm text-chrome-400">Пока нет действий</p>}
+          </section>
           <MetricRail
             items={[
               {

@@ -1,18 +1,8 @@
-import {
-  Activity,
-  BarChart3,
-  ChevronRight,
-  Images,
-  Link2,
-  Phone,
-  Settings2,
-  Target,
-  UserRound,
-  Users,
-} from "lucide-react";
+import { Metal } from "../../components/Studio";
+import { ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { PageHeader } from "../../components/ui";
-import { formatNumber, plural } from "../../lib/format";
+import { formatNumber, pluralize } from "../../lib/format";
 import { api } from "../../lib/api";
 import { useApi } from "../../lib/useApi";
 import { useAuth } from "../../store/AuthContext";
@@ -21,16 +11,17 @@ export function AdminMore() {
   const { user, roleTitle } = useAuth();
   const { data } = useApi(() => api.adminDashboard(), []);
 
+  const models: Record<string,string> = {"/profile":"person","/users":"people","/publications":"folder","/leads":"target","/bases":"stack","/lead-stats":"bars","/referrals":"link","/activity":"grid"};
   const links = [
-    { to: "/profile", label: "Мой профиль", hint: roleTitle, icon: UserRound },
-    { to: "/users", label: "Пользователи", hint: "Роли и доступ", icon: Users },
-    { to: "/publications", label: "Работы", hint: "Лента канала", icon: Images },
-    { to: "/leads", label: "Лиды", hint: "Звонки и статусы", icon: Target },
-    { to: "/bases", label: "Базы", hint: "Номера на обзвон", icon: Phone },
-    { to: "/lead-stats", label: "Статистика лидов", hint: "Кто кому звонил", icon: BarChart3 },
-    { to: "/referrals", label: "Рефералы", hint: "Кто кого привёл", icon: Link2 },
-    { to: "/activity", label: "Журнал", hint: "События системы", icon: Activity },
-    { to: "/settings", label: "Настройки", hint: "Ставка и окружение", icon: Settings2 },
+    { to: "/profile", label: "Мой профиль", hint: roleTitle },
+    { to: "/users", label: "Пользователи", hint: "Роли и доступ" },
+    { to: "/publications", label: "Работы", hint: "Лента канала" },
+    { to: "/leads", label: "Лиды", hint: "Звонки и статусы" },
+    { to: "/bases", label: "Базы", hint: "Номера на обзвон" },
+    { to: "/lead-stats", label: "Статистика лидов", hint: "Кто кому звонил" },
+    { to: "/referrals", label: "Рефералы", hint: "Кто кого привёл" },
+    { to: "/activity", label: "Журнал", hint: "События системы" },
+    { to: "/settings", label: "Настройки", hint: "Ставка и окружение" },
   ];
 
   const users = data?.totals.users ?? 0;
@@ -46,7 +37,7 @@ export function AdminMore() {
         <p className="mt-2 flex items-baseline gap-1.5">
           <span className="stat-value text-[30px] leading-none">{formatNumber(users)}</span>
           <span className="text-[12.5px] text-chrome-500">
-            {plural(users, "человек", "человека", "человек")}
+            {pluralize(users, ["пользователь", "пользователя", "пользователей"])}
           </span>
         </p>
 
@@ -70,17 +61,16 @@ export function AdminMore() {
         </div>
       </div>
 
-      <div className="liquid-card mt-4 overflow-hidden p-0">
+      <div className="more-links mt-4">
         {links.map((link) => {
-          const Icon = link.icon;
           return (
             <Link
               key={link.to}
               to={link.to}
-              className="flex items-center gap-3 border-b border-white/[0.06] px-4 py-3 transition last:border-b-0 active:bg-white/[0.04]"
+              className="liquid-card"
             >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/[0.06]">
-                <Icon className="h-[16px] w-[16px] text-chrome-200" strokeWidth={1.9} />
+              <span>
+                <Metal name={models[link.to] || "gauge"} size={34}/>
               </span>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[14.5px] font-medium text-white">{link.label}</p>

@@ -26,13 +26,12 @@ button,a { touch-action:manipulation }
 :where(button,a):not(:disabled):active { scale:.975 }
 .liquid-card,.studio-hero { border-radius:var(--shell) }
 :is(.liquid-card,.studio-hero,.tabbar,.studio-pill,.btn-ghost,.btn-metal,.studio-icon,.studio-segment,.input-dark,.optic) {
-  --lens:none;
   background:linear-gradient(138deg,#ffffff15,transparent 25%,#ffffff02 73%,#ffffff11),#08080821;
   border:1px solid var(--edge);
   border-top-color:#ffffff96;
   box-shadow:var(--specular);
   -webkit-backdrop-filter:none;
-  backdrop-filter:var(--lens);
+  backdrop-filter:none;
   color:white;
   text-shadow:0 1px 3px #000c;
 }

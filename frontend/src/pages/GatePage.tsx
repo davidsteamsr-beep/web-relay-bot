@@ -23,6 +23,7 @@ export function GatePage({ ready, error, onRetry }: {
   const started = useRef<number | null>(null);
   const completed = useRef(false);
   const skipSpin = useRef(false);
+  const lifted = useRef(false);
 
   useLayoutEffect(() => {
     const canvas = logo.current!;
@@ -50,6 +51,12 @@ export function GatePage({ ready, error, onRetry }: {
         completed.current = true;
         shade.hidden = true;
         canvas.style.zIndex = "22";
+        // Оболочка узнаёт, что штора ушла, и только тогда поднимает
+        // остальные вкладки — сплеш не соревнуется с ними за кадры.
+        if (!lifted.current) {
+          lifted.current = true;
+          window.dispatchEvent(new Event("relay:splash"));
+        }
       }
     };
     const observer = window.ResizeObserver && new ResizeObserver(() => {

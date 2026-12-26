@@ -8,9 +8,9 @@ import {
   Sparkles,
   Users,
 } from "lucide-react";
+import { Suspense, lazy } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { PublicationCard } from "../../components/PublicationCard";
-import { SilverChart } from "../../components/SilverChart";
 import {
   Button,
   CopyField,
@@ -24,6 +24,12 @@ import {
 import { api } from "../../lib/api";
 import { formatNumber, plural } from "../../lib/format";
 import { useApi } from "../../lib/useApi";
+
+// recharts весит 111 КБ в сжатом виде и нужен только исполнителю на главной.
+// Грузим отдельным куском, чтобы админ и менеджер не платили за него.
+const SilverChart = lazy(() =>
+  import("../../components/SilverChart").then((module) => ({ default: module.SilverChart })),
+);
 
 export function ExecutorHome() {
   const navigate = useNavigate();
@@ -63,13 +69,15 @@ export function ExecutorHome() {
 
             {weeklyWorks > 0 ? (
               <div className="mt-3">
-                <SilverChart
-                  data={data.weekly}
-                  primaryKey="publications"
-                  primaryLabel="Работы"
-                  height={104}
-                  type="bar"
-                />
+                <Suspense fallback={<div className="h-[104px]" />}>
+                  <SilverChart
+                    data={data.weekly}
+                    primaryKey="publications"
+                    primaryLabel="Работы"
+                    height={104}
+                    type="bar"
+                  />
+                </Suspense>
               </div>
             ) : (
               <div className="mt-4 flex items-center gap-2 text-[12.5px] text-chrome-600">

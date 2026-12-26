@@ -46,8 +46,8 @@ export function ExecutorHome() {
           <motion.div
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-            className="liquid-card p-5"
+            transition={{ duration: 0.23, ease: [0.22, 1, 0.36, 1] }}
+            className="studio-hero liquid-card p-5"
           >
             <p className="text-[12.5px] font-medium text-chrome-500">Работы в канале</p>
             <p className="stat-value mt-1.5 text-[40px] leading-none">
@@ -56,7 +56,7 @@ export function ExecutorHome() {
             <p className="mt-2 text-[12.5px] text-chrome-500">
               {plural(data.publications, "работа", "работы", "работ")}
               <span className="px-1.5 text-chrome-800">·</span>
-              за 7 дней {plural(weeklyWorks, "новая", "новые", "новых")} {weeklyWorks}
+              {plural(weeklyWorks, "новая", "новые", "новых")} за 7 дней
             </p>
 
             {weeklyWorks > 0 ? (

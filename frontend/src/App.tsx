@@ -1,3 +1,5 @@
+import { useContext } from "react";
+import { Screen } from "./lib/screen";
 import { useEffect, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, type Variants } from "framer-motion";
 import { Navigate, Route, Routes } from "react-router-dom";
@@ -27,7 +29,7 @@ import { ManagerLeads } from "./pages/manager/ManagerLeads";
 import { ManagerReferral } from "./pages/manager/ManagerReferral";
 
 /** Сколько сплеш держится на экране, даже если сессия уже поднялась. */
-const SPLASH_MIN_MS = 4200;
+const SPLASH_MIN_MS = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1850;
 
 /** Мягкий разгон: сначала почти незаметно, к концу — уверенно. */
 const GLIDE = [0.16, 1, 0.3, 1] as const;
@@ -40,23 +42,22 @@ const gateScreen: Variants = {
   exit: {
     opacity: 0,
     scale: 1.05,
-    transition: { duration: 0.85, ease: [0.4, 0, 0.2, 1] },
+    transition: { duration: 0.28, ease: [0.4, 0, 0.2, 1] },
   },
 };
 
 const appScreen: Variants = {
-  initial: { opacity: 0, scale: 0.985 },
+  initial: { opacity: 0 },
   animate: {
     opacity: 1,
-    scale: 1,
-    transition: { duration: 0.7, delay: 0.14, ease: GLIDE },
+    transition: { duration: 0.22, ease: GLIDE },
   },
   exit: { opacity: 0, transition: { duration: 0.3, ease: "easeIn" } },
 };
 
 function AdminRoutes() {
   return (
-    <Routes>
+    <Routes location={useContext(Screen).location}>
       <Route path="/" element={<AdminDashboard />} />
       <Route path="/users" element={<AdminUsers />} />
       <Route path="/users/:id" element={<AdminUserDetail />} />
@@ -76,7 +77,7 @@ function AdminRoutes() {
 
 function ExecutorRoutes() {
   return (
-    <Routes>
+    <Routes location={useContext(Screen).location}>
       <Route path="/" element={<ExecutorHome />} />
       <Route path="/publications" element={<ExecutorPublications />} />
       <Route path="/submit" element={<SubmitWork />} />
@@ -89,7 +90,7 @@ function ExecutorRoutes() {
 
 function ManagerRoutes() {
   return (
-    <Routes>
+    <Routes location={useContext(Screen).location}>
       <Route path="/" element={<ManagerHome />} />
       <Route path="/base" element={<ManagerBase />} />
       <Route path="/leads" element={<ManagerLeads />} />
@@ -110,16 +111,16 @@ export default function App() {
   }, []);
 
   let screen = "gate";
-  let content: ReactNode = <GatePage error={error} onRetry={retry} />;
+  let content: ReactNode = null;
 
-  if (booted && status === "ready" && user) {
+  if (status === "ready" && user) {
     if (user.role === "NEW") {
       screen = "new";
       content = <NewUserGate />;
     } else {
       screen = "app";
       content = (
-        <AppShell>
+        <AppShell key={user.id + ":" + user.role}>
           {user.role === "ADMIN" ? (
             <AdminRoutes />
           ) : user.role === "EXECUTOR" ? (
@@ -133,17 +134,27 @@ export default function App() {
   }
 
   return (
-    <AnimatePresence mode="popLayout" initial={false}>
-      <motion.div
-        key={screen}
-        variants={screen === "gate" ? gateScreen : appScreen}
-        initial="initial"
-        animate="animate"
-        exit="exit"
-        className="w-full min-h-[100dvh]"
-      >
-        {content}
-      </motion.div>
-    </AnimatePresence>
+    <>
+      {screen !== "gate" && (
+        <motion.div
+          key={screen}
+          variants={appScreen}
+          initial="initial"
+          animate="animate"
+          exit="exit"
+          className="w-full min-h-[100dvh]"
+        >
+          {content}
+        </motion.div>
+      )}
+      <AnimatePresence>
+        {(!booted || screen === "gate") && (
+          <motion.div key="gate" className="fixed inset-0 z-[200] bg-black" variants={gateScreen}
+            initial="initial" animate="animate" exit="exit">
+            <GatePage error={error} onRetry={retry} />
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </>
   );
 }

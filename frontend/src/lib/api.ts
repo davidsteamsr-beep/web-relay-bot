@@ -41,6 +41,11 @@ const API_BASE = (
 const TOKEN_KEY = "webrelay.access_token";
 
 let token: string | null = localStorage.getItem(TOKEN_KEY);
+let principal: string | null = null;
+export function setPrincipal(next: string | null) {
+  principal = next;
+}
+
 let reauthHandler: (() => Promise<void>) | null = null;
 let reauthInFlight: Promise<void> | null = null;
 
@@ -128,10 +133,14 @@ async function rawRequest<T>(path: string, init: RequestInit): Promise<T> {
   if (!response.ok) {
     throw new ApiError(detailMessage(data, response.status), response.status, data);
   }
+  if (init.method && init.method !== "GET" && !path.startsWith("/auth/")) {
+    window.dispatchEvent(new Event("relay:write"));
+  }
   return data as T;
 }
 
 async function request<T>(path: string, init: RequestInit = {}, allowRetry = true): Promise<T> {
+  const owner = principal;
   try {
     return await rawRequest<T>(path, init);
   } catch (error) {
@@ -149,6 +158,7 @@ async function request<T>(path: string, init: RequestInit = {}, allowRetry = tru
         });
       }
       await reauthInFlight;
+      if (!token || owner !== principal) throw error;
       return request<T>(path, init, false);
     }
     throw error;

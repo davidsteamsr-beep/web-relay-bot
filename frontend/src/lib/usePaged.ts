@@ -1,55 +1,54 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { extractErrorMessage } from "../lib/api";
-import type { Page } from "../lib/types";
+import { extractErrorMessage } from "./api";
+import type { Page } from "./types";
+import { useRevalidate, useRefreshFailure } from "./screen";
 
-interface PagedState<T> {
-  items: T[];
-  total: number;
-  page: number;
-  loading: boolean;
-  loadingMore: boolean;
-  error: string | null;
-  hasMore: boolean;
-  loadMore: () => void;
-  refresh: () => void;
-  setItems: (items: T[]) => void;
-}
-
-/**
- * Постраничная загрузка с защитой от гонок запросов.
- * resetKey меняется при смене фильтра/поиска.
- */
-export function usePaged<T>(
+export function usePaged<T extends { id: number }>(
   fetcher: (page: number) => Promise<Page<T>>,
   resetKey: string,
-): PagedState<T> {
+  onFirst?: (page: Page<T>) => void,
+) {
   const [items, setItems] = useState<T[]>([]);
   const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [reload, setReload] = useState(0);
-
-  const fetcherRef = useRef(fetcher);
-  fetcherRef.current = fetcher;
+  const [revision, bump] = useState(0);
+  const page = useRef(0);
   const sequence = useRef(0);
+  const source = useRef({ fetcher, onFirst });
+  source.current = { fetcher, onFirst };
 
-  const run = useCallback(async (targetPage: number, append: boolean) => {
-    const requestId = ++sequence.current;
-    if (append) setLoadingMore(true);
-    else setLoading(true);
+  const run = useCallback(async (append: boolean) => {
+    const id = ++sequence.current;
+    const { fetcher, onFirst } = source.current;
+    const start = append ? page.current + 1 : 1;
+    const end = Math.max(start, page.current);
+    setLoadingMore(append);
+    setLoading(!page.current);
     setError(null);
     try {
-      const result = await fetcherRef.current(targetPage);
-      if (requestId !== sequence.current) return;
-      setItems((previous) => (append ? [...previous, ...result.items] : result.items));
-      setTotal(result.total);
-      setPage(result.page);
+      // Replace the entire loaded window atomically. Deletions can shift offsets.
+      const first = await fetcher(start);
+      if (id !== sequence.current) return;
+      const rows = [...first.items];
+      let last = start;
+      while (last < Math.min(end, first.pages)) {
+        const next = await fetcher(++last);
+        if (id !== sequence.current) return;
+        rows.push(...next.items);
+      }
+      if (!append) onFirst?.(first);
+      page.current = last;
+      setTotal(first.total);
+      setItems(previous => {
+        const combined = append ? [...previous, ...rows] : rows;
+        return Array.from(new Map(combined.map(row => [row.id, row])).values());
+      });
     } catch (reason) {
-      if (requestId === sequence.current) setError(extractErrorMessage(reason));
+      if (id === sequence.current) setError(extractErrorMessage(reason));
     } finally {
-      if (requestId === sequence.current) {
+      if (id === sequence.current) {
         setLoading(false);
         setLoadingMore(false);
       }
@@ -57,33 +56,23 @@ export function usePaged<T>(
   }, []);
 
   useEffect(() => {
-    sequence.current += 1;
+    page.current = 0;
     setItems([]);
     setTotal(0);
-    setPage(1);
-    setError(null);
-    void run(1, false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [resetKey, reload, run]);
+  }, [resetKey]);
 
-  const loadMore = useCallback(() => {
-    if (loading || loadingMore) return;
-    if (items.length >= total) return;
-    void run(page + 1, true);
-  }, [items.length, loading, loadingMore, page, run, total]);
+  useEffect(() => {
+    void run(false);
+    return () => { sequence.current++; };
+  }, [resetKey, revision, run]);
 
-  const refresh = useCallback(() => setReload((value) => value + 1), []);
-
-  return {
-    items,
-    total,
-    page,
-    loading,
-    loadingMore,
-    error,
-    hasMore: items.length < total,
-    loadMore,
-    refresh,
-    setItems,
+  const refresh = useCallback(() => bump(n => n + 1), []);
+  useRefreshFailure(error, items.length > 0);
+  useRevalidate(refresh, !loading);
+  const hasMore = items.length < total;
+  const loadMore = () => {
+    if (hasMore && !loading && !loadingMore) void run(true);
   };
+  return { items, total, page: page.current, loading, loadingMore, error: items.length ? null : error, hasMore,
+    loadMore, refresh, setItems, setTotal };
 }

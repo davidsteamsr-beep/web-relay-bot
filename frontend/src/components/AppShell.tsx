@@ -1,6 +1,9 @@
-import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, type ReactNode } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Lenses } from "./Lenses";
+import { LayoutGroup, motion } from "framer-motion";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Screen } from "../lib/screen";
+import { navigationForRole } from "../navigation";
+import { Link, useLocation, type Location } from "react-router-dom";
 import { displayName, greeting } from "../lib/format";
 import { useAuth } from "../store/AuthContext";
 import { Background } from "./Background";
@@ -15,9 +18,28 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const location = useLocation();
 
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
-  }, [location.pathname]);
+  const [screens, setScreens] = useState(() => {
+    const entries = new Map<string, Location>();
+    for (const item of navigationForRole(user!.role)) {
+      entries.set(item.to, { ...location, pathname: item.to, search: "", hash: "", state: null });
+    }
+    return entries;
+  });
+  const scroll = useRef(new Map<string, number>());
+  const path = location.pathname.replace(/\/+$/, "") || "/";
+  // Bound memory for detail routes while retaining all fixed sections.
+  const fixed = navigationForRole(user!.role).some(item =>
+    item.to === path || item.match?.includes(path));
+  const key = fixed ? path : "detail";
+  const visible = new Map(screens);
+  visible.set(key, { ...location, pathname: path });
+  useLayoutEffect(() => {
+    if (fixed || (user?.role === "ADMIN" && /^\/users\/[^/]+$/.test(path))) setScreens(visible);
+    window.scrollTo(0, screens.get(key)?.pathname === path ? scroll.current.get(key) ?? 0 : 0);
+    const remember = () => scroll.current.set(key, window.scrollY);
+    window.addEventListener("scroll", remember, { passive: true });
+    return () => window.removeEventListener("scroll", remember);
+  }, [location]);
 
   if (!user) return null;
 
@@ -26,24 +48,25 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="relative min-h-[100dvh]">
       <Background />
+      <Lenses />
       <HeaderVideo />
       <motion.div
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6, ease: GLIDE }}
+        transition={{ duration: 0.22, ease: GLIDE }}
         className="relative z-10 mx-auto w-full max-w-[430px] px-4 pb-[calc(104px+env(safe-area-inset-bottom))] pt-[calc(env(safe-area-inset-top)+10px)]"
       >
         <header
-          className={`flex items-start gap-3 ${isHome ? "justify-between" : "justify-end"}`}
+          className="studio-head flex justify-between gap-3"
         >
           {isHome ? (
             <div className="min-w-0 flex-1">
               <p className="scene-kicker on-video-text">{greeting()}</p>
-              <h1 className="on-video-text mt-1.5 text-[26px] font-semibold leading-[1.1] tracking-[-0.04em] text-white">
+              <h1 className="on-video-text mt-1.5 truncate text-[32px] font-semibold leading-[1.1] tracking-[-0.04em] text-white">
                 {user.first_name || displayName(user)}
               </h1>
             </div>
-          ) : null}
+          ) : <span className="studio-brand">WEB RELAY</span>}
           <Link
             to="/profile"
             aria-label="Профиль"
@@ -53,21 +76,17 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Link>
         </header>
 
-        {isHome ? <div className="hairline-dotted mb-4 mt-3.5" /> : null}
-
-        <AnimatePresence mode="popLayout" initial={false}>
-          <motion.main
-            key={location.pathname}
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.992, transition: { duration: 0.22, ease: "easeIn" } }}
-            transition={{ duration: 0.46, ease: GLIDE }}
-          >
-            {children}
-          </motion.main>
-        </AnimatePresence>
+        {Array.from(visible, ([slot, snapshot]) => (
+          <Screen.Provider key={snapshot.pathname} value={{ active: slot === key, location: snapshot }}>
+            <LayoutGroup id={snapshot.pathname}>
+              <main hidden={slot !== key} className="studio-page">
+                {children}
+              </main>
+            </LayoutGroup>
+          </Screen.Provider>
+        ))}
       </motion.div>
-      <TabBar role={user.role} />
+      <TabBar role={user.role} screens={visible} />
     </div>
   );
 }

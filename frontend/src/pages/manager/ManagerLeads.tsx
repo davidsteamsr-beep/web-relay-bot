@@ -1,3 +1,5 @@
+import { usePaged } from "../../lib/usePaged";
+import type { LeadList } from "../../lib/types";
 import { motion } from "framer-motion";
 import {
   Check,
@@ -12,7 +14,7 @@ import {
   XCircle,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   Badge,
@@ -135,7 +137,7 @@ function LeadCard({
     <motion.article
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35, delay: Math.min(index, 6) * 0.04, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: 0.22, delay: Math.min(index, 3) * 0.018, ease: [0.22, 1, 0.36, 1] }}
       className="liquid-card overflow-hidden p-4"
     >
       <div className="flex items-start gap-3">
@@ -310,7 +312,6 @@ export function ManagerLeads() {
     else params.delete("result");
     setSearchParams(params, { replace: true });
   };
-  const [items, setItems] = useState<Lead[]>([]);
   const [counts, setCounts] = useState<LeadCounts>({
     review: 0,
     active: 0,
@@ -319,62 +320,16 @@ export function ManagerLeads() {
     active_demo: 0,
     active_callback: 0,
   });
-  const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [reload, setReload] = useState(0);
+  const { items, setItems, total, loading, loadingMore, error, loadMore, refresh } = usePaged<Lead>(
+    page => api.leads({
+      status: status,
+      result: resultFilter ?? undefined,
+      page, page_size: PAGE_SIZE,
+    }),
+    JSON.stringify([status, resultFilter]),
+    response => setCounts((response as LeadList).counts),
+  );
   const [negotiatingId, setNegotiatingId] = useState<number | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
-    api
-      .leads({ status, result: resultFilter ?? undefined, page: 1, page_size: PAGE_SIZE })
-      .then((response) => {
-        if (cancelled) return;
-        setItems(response.items);
-        setCounts(response.counts);
-        setTotal(response.total);
-        setPage(1);
-      })
-      .catch((reason) => {
-        if (!cancelled) setError(extractErrorMessage(reason));
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [status, resultFilter, reload]);
-
-  const loadMore = async () => {
-    if (loadingMore) return;
-    setLoadingMore(true);
-    try {
-      const nextPage = page + 1;
-      const response = await api.leads({
-        status,
-        result: resultFilter ?? undefined,
-        page: nextPage,
-        page_size: PAGE_SIZE,
-      });
-      setItems((prev) => {
-        const seen = new Set(prev.map((item) => item.id));
-        return [...prev, ...response.items.filter((item) => !seen.has(item.id))];
-      });
-      setCounts(response.counts);
-      setTotal(response.total);
-      setPage(nextPage);
-    } catch (reason) {
-      setError(extractErrorMessage(reason));
-    } finally {
-      setLoadingMore(false);
-    }
-  };
 
   const toggleNegotiating = async (lead: Lead) => {
     if (negotiatingId !== null) return;
@@ -460,7 +415,7 @@ export function ManagerLeads() {
         {loading ? (
           <ListSkeleton rows={3} tall />
         ) : error && items.length === 0 ? (
-          <ErrorState message={error} onRetry={() => setReload((value) => value + 1)} />
+          <ErrorState message={error} onRetry={refresh} />
         ) : items.length === 0 ? (
           <EmptyState icon={meta.icon} title={emptyTitle} description={emptyDescription} />
         ) : (

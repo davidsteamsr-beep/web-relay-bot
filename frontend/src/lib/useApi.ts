@@ -1,3 +1,4 @@
+import { useRevalidate, useRefreshFailure } from "./screen";
 import { useCallback, useEffect, useRef, useState, type DependencyList } from "react";
 import { extractErrorMessage } from "../lib/api";
 
@@ -17,9 +18,13 @@ export function useApi<T>(loader: () => Promise<T>, deps: DependencyList = []): 
   const loaderRef = useRef(loader);
   loaderRef.current = loader;
 
+  const previous = useRef(deps);
   useEffect(() => {
+    const changed = deps.some((value, i) => !Object.is(previous.current[i], value));
+    previous.current = deps;
+    if (changed) setDataState(null);
     let cancelled = false;
-    setLoading(true);
+    setLoading(changed || data === null);
     setError(null);
     loaderRef
       .current()
@@ -40,13 +45,16 @@ export function useApi<T>(loader: () => Promise<T>, deps: DependencyList = []): 
 
   const refresh = useCallback(() => setTick((value) => value + 1), []);
 
+  useRefreshFailure(error, data !== null);
+  useRevalidate(refresh, data !== null || !!error);
+
   const setData = useCallback((updater: T | ((previous: T | null) => T | null)) => {
     setDataState((previous) =>
       typeof updater === "function" ? (updater as (previous: T | null) => T | null)(previous) : updater,
     );
   }, []);
 
-  return { data, loading, error, refresh, setData };
+  return { data, loading, error: data === null ? error : null, refresh, setData };
 }
 
 export function useDebounced<T>(value: T, delay = 350): T {

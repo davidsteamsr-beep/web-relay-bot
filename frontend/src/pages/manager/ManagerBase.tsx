@@ -1,3 +1,6 @@
+import { usePaged } from "../../lib/usePaged";
+import { useAuth } from "../../store/AuthContext";
+import { Screen } from "../../lib/screen";
 import { motion } from "framer-motion";
 import {
   Handshake,
@@ -9,7 +12,7 @@ import {
   XCircle,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import {
   Badge,
   Button,
@@ -87,9 +90,9 @@ function mapsUrl(contact: PhoneContact): string {
   return `https://yandex.ru/maps/?text=${encodeURIComponent(target)}`;
 }
 
-function readPending(): PhoneContact | null {
+function readPending(key: string): PhoneContact | null {
   try {
-    const raw = localStorage.getItem(PENDING_KEY);
+    const raw = localStorage.getItem(key);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as PhoneContact;
     return parsed && typeof parsed.id === "number" ? parsed : null;
@@ -98,19 +101,13 @@ function readPending(): PhoneContact | null {
   }
 }
 
-function clearPending(): void {
-  localStorage.removeItem(PENDING_KEY);
-}
-
 export function ManagerBase() {
   const toast = useToast();
-  const [items, setItems] = useState<PhoneContact[]>([]);
-  const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [reload, setReload] = useState(0);
+  const { active } = useContext(Screen);
+  const pendingKey = PENDING_KEY + "." + useAuth().user!.id;
+  const clearPending = () => localStorage.removeItem(pendingKey);
+  const { items, setItems, total, setTotal, loading, loadingMore, error, loadMore, refresh } =
+    usePaged(page => api.baseContacts(page, PAGE_SIZE), "base");
 
   const [callTarget, setCallTarget] = useState<PhoneContact | null>(null);
   const [resultTarget, setResultTarget] = useState<PhoneContact | null>(null);
@@ -125,32 +122,10 @@ export function ManagerBase() {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
-    api
-      .baseContacts(1, PAGE_SIZE)
-      .then((response) => {
-        if (cancelled) return;
-        setItems(response.items);
-        setTotal(response.total);
-        setPage(1);
-      })
-      .catch((reason) => {
-        if (!cancelled) setError(extractErrorMessage(reason));
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [reload]);
-
-  useEffect(() => {
+    if (!active) return;
     const openPending = () => {
       if (document.visibilityState !== "visible") return;
-      const pending = readPending();
+      const pending = readPending(pendingKey);
       if (pending) {
         setCallTarget(null);
         setResultTarget((current) => current ?? pending);
@@ -163,7 +138,7 @@ export function ManagerBase() {
       document.removeEventListener("visibilitychange", openPending);
       window.removeEventListener("focus", openPending);
     };
-  }, []);
+  }, [active, pendingKey]);
 
   // Дозвон открывается системным диалером: когда приложение уходит в фон,
   // шторка «Позвонить» больше не нужна.
@@ -175,28 +150,9 @@ export function ManagerBase() {
     return () => document.removeEventListener("visibilitychange", closeOnHide);
   }, []);
 
-  const loadMore = async () => {
-    if (loadingMore) return;
-    setLoadingMore(true);
-    try {
-      const nextPage = page + 1;
-      const response = await api.baseContacts(nextPage, PAGE_SIZE);
-      setItems((prev) => {
-        const seen = new Set(prev.map((item) => item.id));
-        return [...prev, ...response.items.filter((item) => !seen.has(item.id))];
-      });
-      setTotal(response.total);
-      setPage(nextPage);
-    } catch (reason) {
-      setError(extractErrorMessage(reason));
-    } finally {
-      setLoadingMore(false);
-    }
-  };
-
   const startCall = () => {
     if (!callTarget) return;
-    localStorage.setItem(PENDING_KEY, JSON.stringify(callTarget));
+    localStorage.setItem(pendingKey, JSON.stringify(callTarget));
     haptic("medium");
     startPhoneCall(callTarget.phone);
   };
@@ -307,14 +263,14 @@ export function ManagerBase() {
         {loading ? (
           <ListSkeleton rows={4} tall />
         ) : error && items.length === 0 ? (
-          <ErrorState message={error} onRetry={() => setReload((value) => value + 1)} />
+          <ErrorState message={error} onRetry={refresh} />
         ) : items.length === 0 ? (
           <EmptyState
             icon={Phone}
             title="База пуста"
             description="Администратор пришлёт номера командой /send — они появятся здесь и будут ждать звонка."
             action={
-              <Button variant="ghost" size="sm" onClick={() => setReload((value) => value + 1)}>
+              <Button variant="ghost" size="sm" onClick={() => refresh()}>
                 Обновить
               </Button>
             }
@@ -324,14 +280,15 @@ export function ManagerBase() {
             {items.map((contact, index) => (
               <motion.article
                 key={contact.id}
-                initial={{ opacity: 0, y: 10 }}
+                layout={index < 10 ? "position" : false}
+                initial={{ opacity: 0.6, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{
-                  duration: 0.32,
-                  delay: Math.min(index, 6) * 0.035,
+                  duration: 0.21,
+                  delay: Math.min(index, 3) * 0.018,
                   ease: [0.22, 1, 0.36, 1],
                 }}
-                className="liquid-card p-4"
+                className="liquid-card contact-row p-4"
               >
                 <div className="flex items-center gap-3">
                   <button
@@ -342,7 +299,8 @@ export function ManagerBase() {
                     }}
                     className="min-w-0 flex-1 text-left transition active:opacity-70"
                   >
-                    <p className="text-[23px] font-semibold leading-none tracking-[-0.03em] tabular-nums text-white">
+                    <Phone className="call-icon" />
+                    <p className="phone-number text-[23px] font-semibold leading-none tracking-[-0.03em] tabular-nums text-white">
                       {formatPhone(contact.phone)}
                     </p>
                     <p className="mt-2 truncate text-[13.5px] font-medium text-chrome-200">

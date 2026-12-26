@@ -12,10 +12,10 @@ const RETRY_DELAYS = [250, 800, 1800, 3600] as const;
  * первом же действии и на возврате во вкладку. Ошибку глушим: это фон,
  * ломаться нечему.
  */
-export function useAmbientVideo(ref: RefObject<HTMLVideoElement | null>) {
+export function useAmbientVideo(ref: RefObject<HTMLVideoElement | null>, reduced = false) {
   useEffect(() => {
     const video = ref.current;
-    if (!video) return;
+    if (!video || reduced) return;
 
     video.muted = true;
     video.defaultMuted = true;
@@ -74,5 +74,5 @@ export function useAmbientVideo(ref: RefObject<HTMLVideoElement | null>) {
       video.removeEventListener("canplay", play);
       video.removeEventListener("pause", onPause);
     };
-  }, [ref]);
+  }, [ref, reduced]);
 }

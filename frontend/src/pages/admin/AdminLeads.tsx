@@ -1,3 +1,6 @@
+import { useApi } from "../../lib/useApi";
+import { usePaged } from "../../lib/usePaged";
+import type { LeadList } from "../../lib/types";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   BadgeCheck,
@@ -49,7 +52,7 @@ import {
   truncate,
 } from "../../lib/format";
 import { haptic, startPhoneCall } from "../../lib/telegram";
-import type { CallResult, Lead, LeadCounts, LeadStatus, UserBrief } from "../../lib/types";
+import type { CallResult, Lead, LeadCounts, LeadStatus } from "../../lib/types";
 import { useToast } from "../../store/ToastContext";
 
 const PAGE_SIZE = 20;
@@ -498,8 +501,8 @@ export function AdminLeads() {
   const [status, setStatus] = useState<LeadStatus | "ALL">("ACTIVE");
   const [resultFilter, setResultFilter] = useState<CallResult | null>(null);
   const [managerId, setManagerId] = useState<number | null>(null);
-  const [managers, setManagers] = useState<UserBrief[]>([]);
-  const [items, setItems] = useState<Lead[]>([]);
+  const { data: managerList } = useApi(() => api.leadManagers());
+  const managers = managerList ?? [];
   const [counts, setCounts] = useState<LeadCounts>({
     review: 0,
     active: 0,
@@ -508,12 +511,16 @@ export function AdminLeads() {
     active_demo: 0,
     active_callback: 0,
   });
-  const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [reload, setReload] = useState(0);
+  const { items, total, loading, loadingMore, error, loadMore, refresh } = usePaged<Lead>(
+    page => api.leads({
+      status: status === "ALL" ? undefined : status,
+      result: resultFilter ?? undefined,
+      owner_id: managerId ?? undefined,
+      page, page_size: PAGE_SIZE,
+    }),
+    JSON.stringify([status, resultFilter, managerId]),
+    response => setCounts((response as LeadList).counts),
+  );
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [dealLead, setDealLead] = useState<Lead | null>(null);
   const [saving, setSaving] = useState<{ leadId: number; status: LeadStatus } | null>(null);
@@ -530,69 +537,6 @@ export function AdminLeads() {
     [managerId, managers],
   );
 
-  useEffect(() => {
-    api
-      .leadManagers()
-      .then(setManagers)
-      .catch(() => setManagers([]));
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
-    api
-      .leads({
-        status: status === "ALL" ? undefined : status,
-        result: resultFilter ?? undefined,
-        owner_id: managerId ?? undefined,
-        page: 1,
-        page_size: PAGE_SIZE,
-      })
-      .then((response) => {
-        if (cancelled) return;
-        setItems(response.items);
-        setCounts(response.counts);
-        setTotal(response.total);
-        setPage(1);
-      })
-      .catch((reason) => {
-        if (!cancelled) setError(extractErrorMessage(reason));
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [status, resultFilter, managerId, reload]);
-
-  const loadMore = async () => {
-    if (loadingMore) return;
-    setLoadingMore(true);
-    try {
-      const nextPage = page + 1;
-      const response = await api.leads({
-        status: status === "ALL" ? undefined : status,
-        result: resultFilter ?? undefined,
-        owner_id: managerId ?? undefined,
-        page: nextPage,
-        page_size: PAGE_SIZE,
-      });
-      setItems((prev) => {
-        const seen = new Set(prev.map((item) => item.id));
-        return [...prev, ...response.items.filter((item) => !seen.has(item.id))];
-      });
-      setCounts(response.counts);
-      setTotal(response.total);
-      setPage(nextPage);
-    } catch (reason) {
-      setError(extractErrorMessage(reason));
-    } finally {
-      setLoadingMore(false);
-    }
-  };
-
   const changeStatus = async (lead: Lead, next: LeadStatus) => {
     if (lead.status === next || saving) return;
     setSaving({ leadId: lead.id, status: next });
@@ -601,7 +545,7 @@ export function AdminLeads() {
       haptic("success");
       setDealLead(null);
       toast.success("Статус обновлён", `${updated.business_name} — ${updated.status_label}`);
-      setReload((value) => value + 1);
+      refresh();
     } catch (reason) {
       toast.error("Не удалось сменить статус", extractErrorMessage(reason));
     } finally {
@@ -619,7 +563,7 @@ export function AdminLeads() {
         "Подгруппа обновлена",
         `${updated.business_name} — ${updated.result_label}`,
       );
-      setReload((value) => value + 1);
+      refresh();
     } catch (reason) {
       toast.error("Не удалось изменить итог звонка", extractErrorMessage(reason));
     } finally {
@@ -637,7 +581,7 @@ export function AdminLeads() {
         updated.negotiating ? "Переговоры отмечены" : "Отметка снята",
         updated.business_name,
       );
-      setReload((value) => value + 1);
+      refresh();
     } catch (reason) {
       toast.error("Не удалось сохранить отметку", extractErrorMessage(reason));
     } finally {
@@ -662,7 +606,7 @@ export function AdminLeads() {
           updated.commission_amount ?? 0,
         )}`,
       );
-      setReload((value) => value + 1);
+      refresh();
     } catch (reason) {
       toast.error("Не удалось сохранить сделку", extractErrorMessage(reason));
     } finally {
@@ -678,7 +622,7 @@ export function AdminLeads() {
       haptic("success");
       setExpandedId(null);
       toast.success("Лид удалён", lead.business_name);
-      setReload((value) => value + 1);
+      refresh();
     } catch (reason) {
       toast.error("Не удалось удалить лид", extractErrorMessage(reason));
     } finally {
@@ -698,7 +642,7 @@ export function AdminLeads() {
         "Лиды удалены",
         `${managerName} · ${plural(response.removed, "лид", "лида", "лидов")}`,
       );
-      setReload((value) => value + 1);
+      refresh();
     } catch (reason) {
       toast.error("Не удалось удалить лиды", extractErrorMessage(reason));
     } finally {
@@ -831,7 +775,7 @@ export function AdminLeads() {
         {loading ? (
           <ListSkeleton rows={4} tall />
         ) : error && items.length === 0 ? (
-          <ErrorState message={error} onRetry={() => setReload((value) => value + 1)} />
+          <ErrorState message={error} onRetry={refresh} />
         ) : items.length === 0 ? (
           <EmptyState icon={Target} title={emptyMeta.title} description={emptyMeta.description} />
         ) : (

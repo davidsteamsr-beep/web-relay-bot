@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { ApiError, api, setReauthHandler, setToken } from "../lib/api";
+import { ApiError, api, setPrincipal, setReauthHandler, setToken } from "../lib/api";
 import { roleLabel } from "../lib/format";
 import { getInitData } from "../lib/telegram";
 import type { User } from "../lib/types";
@@ -47,8 +47,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [botUsername, setBotUsername] = useState("");
   const [error, setError] = useState<string | null>(null);
   const mounted = useRef(true);
+  const version = useRef(0);
+  const profileRequest = useRef(0);
+  const accept = (next: User | null) => {
+    setPrincipal(next ? next.id + ":" + next.role : null);
+    setUser(next);
+  };
 
   const authenticate = useCallback(async (silent = false) => {
+    const request = ++version.current;
     if (!silent) {
       setStatus("loading");
       setError(null);
@@ -63,15 +70,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               new ApiError("Приложение доступно только внутри Telegram. Откройте его через бота.", 401),
             );
 
+      if (!mounted.current || request !== version.current) return;
       setToken(response.access_token);
-      if (!mounted.current) return;
-      setUser(response.user);
+      accept(response.user);
       setReferralLink(response.referral_link);
       setRoleTitle(roleLabel(response.user.role));
       setStatus("ready");
       setError(null);
     } catch (reason) {
-      if (!mounted.current) return;
+      if (!mounted.current || request !== version.current) return;
+      accept(null);
       setToken(null);
       setStatus("error");
       setError(resolveErrorMessage(reason));
@@ -94,8 +102,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [authenticate]);
 
   const refreshMe = useCallback(async () => {
+    const request = version.current;
+    const profile = ++profileRequest.current;
     const result = await api.me();
-    setUser(result.user);
+    if (!mounted.current || request !== version.current || profile !== profileRequest.current) return;
+    accept(result.user);
     setReferralLink(result.referral_link);
     setRoleTitle(result.role_title);
     setBotUsername(result.bot_username);
@@ -103,16 +114,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (status !== "ready") return;
-    api
-      .me()
-      .then((result) => {
-        setUser(result.user);
-        setReferralLink(result.referral_link);
-        setRoleTitle(result.role_title);
-        setBotUsername(result.bot_username);
-      })
-      .catch(() => undefined);
-  }, [status]);
+    const update = () => {
+      if (!document.hidden) void refreshMe().catch(() => undefined);
+    };
+    update();
+    document.addEventListener("visibilitychange", update);
+    window.addEventListener("relay:write", update);
+    return () => {
+      document.removeEventListener("visibilitychange", update);
+      window.removeEventListener("relay:write", update);
+    };
+  }, [status, refreshMe]);
 
   const retry = useCallback(() => {
     void authenticate(false);

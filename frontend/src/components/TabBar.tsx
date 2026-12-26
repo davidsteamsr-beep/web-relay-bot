@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { NavLink, useLocation } from "react-router-dom";
+import { NavLink, useLocation, type Location } from "react-router-dom";
 import { cn } from "../lib/cn";
 import { haptic } from "../lib/telegram";
 import type { Role } from "../lib/types";
@@ -16,7 +16,7 @@ function isItemActive(
   return pathname === item.to || pathname.startsWith(`${item.to}/`);
 }
 
-export function TabBar({ role }: { role: Role }) {
+export function TabBar({ role, screens }: { role: Role; screens: Map<string, Location> }) {
   const { pathname } = useLocation();
   const items = navigationForRole(role);
 
@@ -29,7 +29,8 @@ export function TabBar({ role }: { role: Role }) {
           return (
             <NavLink
               key={item.to}
-              to={item.to}
+              to={item.to + (screens.get(item.to)?.search ?? "")}
+              data-current={active}
               end={item.end}
               onClick={() => haptic(item.primary ? "medium" : "light")}
               className="flex flex-1 flex-col items-center gap-1 pb-0.5"
@@ -38,7 +39,7 @@ export function TabBar({ role }: { role: Role }) {
                 {active ? (
                   <motion.span
                     layoutId="tab-pill"
-                    className="absolute inset-0 rounded-full bg-white/[0.09]"
+                    className="studio-pill absolute inset-0 rounded-full"
                     transition={{ type: "spring", stiffness: 420, damping: 34, mass: 0.6 }}
                   />
                 ) : null}

@@ -1,3 +1,4 @@
+import { useReducedMotion } from "framer-motion";
 import { useId } from "react";
 import {
   Area,
@@ -62,6 +63,7 @@ export function SilverChart({
   height?: number;
   money?: boolean;
 }) {
+  const reduced = useReducedMotion();
   const gradientId = useId().replace(/:/g, "");
   const secondaryGradientId = `${gradientId}-secondary`;
   const empty = !data.length || data.every((point) => !point[primaryKey] && !(secondaryKey && point[secondaryKey]));
@@ -101,9 +103,9 @@ export function SilverChart({
           <AreaChart data={data} margin={{ top: 8, right: 2, bottom: 0, left: 0 }}>
             <defs>
               <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#ffffff" stopOpacity={0.34} />
+                <stop offset="0%" stopColor="#94ffdf" stopOpacity={0.34} />
                 <stop offset="55%" stopColor="#d4d4d4" stopOpacity={0.1} />
-                <stop offset="100%" stopColor="#ffffff" stopOpacity={0} />
+                <stop offset="100%" stopColor="#94ffdf" stopOpacity={0} />
               </linearGradient>
               <linearGradient id={secondaryGradientId} x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor="#8c8c8c" stopOpacity={0.18} />
@@ -112,7 +114,7 @@ export function SilverChart({
             </defs>
             {commonAxes}
             {secondaryKey ? (
-              <Area
+              <Area isAnimationActive={!reduced} animationBegin={0} animationDuration={420} animationEasing="ease-out"
                 type="monotone"
                 dataKey={secondaryKey}
                 name={secondaryLabel}
@@ -123,11 +125,11 @@ export function SilverChart({
                 activeDot={{ r: 3, fill: "#9c9c9c", stroke: "none" }}
               />
             ) : null}
-            <Area
+            <Area isAnimationActive={!reduced} animationBegin={0} animationDuration={420} animationEasing="ease-out"
               type="monotone"
               dataKey={primaryKey}
               name={primaryLabel}
-              stroke="#f2f2f2"
+              stroke="#85f6d5"
               strokeWidth={1.6}
               fill={`url(#${gradientId})`}
               activeDot={{ r: 3.5, fill: "#fff", stroke: "rgba(255,255,255,0.25)", strokeWidth: 4 }}
@@ -137,13 +139,13 @@ export function SilverChart({
           <BarChart data={data} margin={{ top: 8, right: 2, bottom: 0, left: 0 }} barCategoryGap="38%">
             <defs>
               <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#ffffff" stopOpacity={0.85} />
+                <stop offset="0%" stopColor="#94ffdf" stopOpacity={0.85} />
                 <stop offset="60%" stopColor="#bdbdbd" stopOpacity={0.42} />
-                <stop offset="100%" stopColor="#ffffff" stopOpacity={0.06} />
+                <stop offset="100%" stopColor="#94ffdf" stopOpacity={0.06} />
               </linearGradient>
             </defs>
             {commonAxes}
-            <Bar
+            <Bar isAnimationActive={!reduced} animationBegin={0} animationDuration={420} animationEasing="ease-out"
               dataKey={primaryKey}
               name={primaryLabel}
               fill={`url(#${gradientId})`}

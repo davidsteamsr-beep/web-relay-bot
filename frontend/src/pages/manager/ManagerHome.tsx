@@ -62,10 +62,10 @@ function PlanLine({
       </div>
       <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/15">
         <motion.div
-          initial={{ width: 0 }}
-          animate={{ width: `${Math.round(ratio * 100)}%` }}
-          transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-          className="h-full rounded-full"
+          initial={{ scaleX: 0 }}
+          animate={{ scaleX: ratio }}
+          transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+          className="h-full origin-left rounded-full"
           style={{ backgroundColor: accent }}
         />
       </div>
@@ -184,19 +184,38 @@ export function ManagerHome() {
         <ErrorState message={error} onRetry={refresh} />
       ) : data ? (
         <div className="space-y-5">
+          <Link
+            to="/base"
+            className="studio-call liquid-card flex items-center gap-3.5 p-4 transition duration-300 hover:border-white/[0.16] active:scale-[0.99]"
+          >
+            <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.04]">
+              <span className="absolute -inset-[5px] rounded-full border border-dashed border-white/[0.07]" />
+              <Phone className="h-[19px] w-[19px] text-chrome-200" strokeWidth={1.8} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-semibold tracking-[-0.015em] text-white">
+                База на обзвон
+              </span>
+              <span className="mt-0.5 block truncate text-[12.5px] text-chrome-500">
+                {data.base_count > 0
+                  ? `${plural(data.base_count, "номер", "номера", "номеров")} ждут звонка`
+                  : "номера выдаёт администратор"}
+              </span>
+            </span>
+            <ArrowUpRight className="h-4 w-4 shrink-0 text-chrome-500" />
+          </Link>
+
           <motion.button
             type="button"
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.23, ease: [0.22, 1, 0.36, 1] }}
             onClick={() => {
               haptic("light");
               setWeekOpen(true);
             }}
-            className="relative block w-full overflow-hidden rounded-[24px] border border-white/[0.12] bg-gradient-to-br from-[#205586] via-[#173e64] to-[#0c1a2b] p-5 text-left shadow-[0_30px_70px_-40px_rgba(0,0,0,0.9)] transition active:scale-[0.995]"
+            className="studio-hero relative block w-full overflow-hidden p-5 text-left"
           >
-            <div className="pointer-events-none absolute -right-16 -top-24 h-52 w-52 rounded-full bg-[#64d2ff]/20 blur-[60px]" />
-            <div className="pointer-events-none absolute -bottom-24 -left-16 h-44 w-44 rounded-full bg-[#30d158]/10 blur-[60px]" />
 
             <div className="relative flex items-start justify-between gap-4">
               <div className="min-w-0">
@@ -344,27 +363,6 @@ export function ManagerHome() {
               },
             ]}
           />
-
-          <Link
-            to="/base"
-            className="liquid-card flex items-center gap-3.5 p-4 transition duration-300 hover:border-white/[0.16] active:scale-[0.99]"
-          >
-            <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.04]">
-              <span className="absolute -inset-[5px] rounded-full border border-dashed border-white/[0.07]" />
-              <Phone className="h-[19px] w-[19px] text-chrome-200" strokeWidth={1.8} />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-semibold tracking-[-0.015em] text-white">
-                База на обзвон
-              </span>
-              <span className="mt-0.5 block truncate text-[12.5px] text-chrome-500">
-                {data.base_count > 0
-                  ? `${plural(data.base_count, "номер", "номера", "номеров")} ждут звонка`
-                  : "номера выдаёт администратор"}
-              </span>
-            </span>
-            <ArrowUpRight className="h-4 w-4 shrink-0 text-chrome-500" />
-          </Link>
 
           <Link
             to="/leads"

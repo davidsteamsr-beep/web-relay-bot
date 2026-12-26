@@ -8,7 +8,7 @@ import {
   ShieldCheck,
   Users,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   Badge,
   Button,
@@ -28,12 +28,10 @@ import { useToast } from "../../store/ToastContext";
 export function AdminSettings() {
   const toast = useToast();
   const { data, loading, error, refresh, setData } = useApi(() => api.settings(), []);
-  const [percent, setPercent] = useState("10");
+  const [draft, setPercent] = useState<string | null>(null);
+  const percent = draft ?? String(data?.referral_percent ?? 10);
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    if (data) setPercent(String(data.referral_percent));
-  }, [data]);
 
   const numericPercent = Number(percent.replace(",", "."));
   const valid =
@@ -47,7 +45,7 @@ export function AdminSettings() {
     try {
       const updated = await api.updateSettings(numericPercent);
       setData(updated);
-      setPercent(String(updated.referral_percent));
+      setPercent(null);
       toast.success("Ставка сохранена", `Реферальная комиссия — ${formatPercent(updated.referral_percent)}`);
     } catch (reason) {
       toast.error("Не удалось сохранить", extractErrorMessage(reason));

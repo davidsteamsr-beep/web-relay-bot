@@ -1,3 +1,4 @@
+import { Screen } from "../lib/screen";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Check,
@@ -106,7 +107,7 @@ export function IconButton({
         rest.onClick?.(event);
       }}
       className={cn(
-        "inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.08] text-chrome-200 transition hover:bg-white/[0.14] hover:text-white active:scale-95 disabled:opacity-40",
+        "studio-icon inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.08] text-chrome-200 transition hover:bg-white/[0.14] hover:text-white active:scale-95 disabled:opacity-40",
         className,
       )}
     >
@@ -159,7 +160,7 @@ export function PageHeader({
     <motion.header
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+      transition={{ duration: 0.19, ease: [0.16, 1, 0.3, 1] }}
       className={cn("mb-5", className)}
     >
       {onBack ? (
@@ -586,13 +587,14 @@ export function Segmented<T extends string>({
         return (
           <button
             key={option.value}
+            aria-pressed={active}
             type="button"
             onClick={() => {
               haptic("light");
               onChange(option.value);
             }}
             className={cn(
-              "relative shrink-0 whitespace-nowrap rounded-full px-3.5 py-[7px] text-[13px] font-medium transition",
+              "studio-segment relative shrink-0 whitespace-nowrap rounded-full px-3.5 py-[7px] text-[13px] font-medium transition",
               active
                 ? "bg-white text-black"
                 : "bg-[#1c1c1e] text-chrome-400 hover:text-white",
@@ -627,8 +629,9 @@ export function FilterChip({
         haptic("light");
         onClick();
       }}
+      aria-pressed={active}
       className={cn(
-        "shrink-0 rounded-full px-3.5 py-[7px] text-[13px] font-medium transition",
+        "studio-segment shrink-0 rounded-full px-3.5 py-[7px] text-[13px] font-medium transition",
         active
           ? "bg-white text-black"
           : "bg-[#1c1c1e] text-chrome-400 hover:text-white",
@@ -824,8 +827,9 @@ export function Sheet({
   footer?: ReactNode;
   className?: string;
 }) {
+  const { active } = useContext(Screen);
   useEffect(() => {
-    if (!open) return;
+    if (!active || !open) return;
     document.body.classList.add("tg-scroll-lock");
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -835,7 +839,9 @@ export function Sheet({
       document.body.classList.remove("tg-scroll-lock");
       window.removeEventListener("keydown", onKey);
     };
-  }, [open, onClose]);
+  }, [active, open, onClose]);
+
+  if (!active) return null;
 
   return createPortal(
     <AnimatePresence>

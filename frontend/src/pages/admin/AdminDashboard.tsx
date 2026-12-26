@@ -7,7 +7,7 @@ import {
   PageHeader,
   SectionHeader,
 } from "../../components/ui";
-import { formatNumber } from "../../lib/format";
+import { formatNumber, plural } from "../../lib/format";
 import { api } from "../../lib/api";
 import { useApi } from "../../lib/useApi";
 
@@ -40,8 +40,8 @@ export function AdminDashboard() {
           <motion.div
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-            className="liquid-card relative overflow-hidden p-5"
+            transition={{ duration: 0.23, ease: [0.22, 1, 0.36, 1] }}
+            className="studio-hero liquid-card relative overflow-hidden p-5"
           >
             <div className="pointer-events-none absolute -right-16 -top-24 h-48 w-48 rounded-full bg-white/[0.07] blur-[64px]" />
             <div className="flex items-start justify-between gap-3">
@@ -56,9 +56,9 @@ export function AdminDashboard() {
               </span>
             </div>
             <p className="mt-2 text-[12.5px] text-chrome-500">
-              {formatNumber(data.totals.leads_success)} успешных
+              Успешные · {formatNumber(data.totals.leads_success)}
               <span className="px-1.5 text-chrome-800">·</span>
-              {formatNumber(data.totals.base_contacts)} номеров в базе
+              {plural(data.totals.base_contacts, "номер", "номера", "номеров")} в базе
             </p>
 
             <div className="mt-4">
@@ -69,20 +69,24 @@ export function AdminDashboard() {
                 </p>
               </div>
 
-              <div className="mt-2.5 grid grid-cols-7 gap-1.5">
+              <div className="mt-2.5 grid grid-cols-7 items-end gap-1.5">
                 {data.weekly.map((point, index) => {
                   const value = point.actions ?? 0;
                   const ratio = actionPeak ? value / actionPeak : 0;
                   const isToday = index === data.weekly.length - 1;
                   return (
                     <div key={point.label} className="flex flex-col items-center gap-1.5">
-                      <div
+                      <motion.div
+                        title={point.label + " · " + value}
+                        initial={{ scaleY: 0.1 }}
+                        animate={{ scaleY: 0.1 + ratio * 0.9 }}
+                        transition={{ duration: 0.32, delay: index * 0.018, ease: [0.2, 0.8, 0.2, 1] }}
                         style={{
                           backgroundColor: value
-                            ? `rgba(255,255,255,${0.16 + Math.pow(ratio, 0.6) * 0.56})`
+                            ? `rgba(164,255,218,${0.26 + Math.pow(ratio, 0.6) * 0.56})`
                             : "rgba(255,255,255,0.045)",
                         }}
-                        className="h-7 w-full rounded-[5px]"
+                        className="h-14 w-full origin-bottom rounded-[5px]"
                       />
                       <span
                         className={`text-[9.5px] uppercase leading-none tracking-[0.06em] ${

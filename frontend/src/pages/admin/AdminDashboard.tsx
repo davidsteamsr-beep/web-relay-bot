@@ -45,7 +45,6 @@ export function AdminDashboard() {
             transition={{ duration: 0.23, ease: [0.22, 1, 0.36, 1] }}
             className="studio-hero liquid-card relative overflow-hidden p-5"
           >
-            <div className="pointer-events-none absolute -right-16 -top-24 h-48 w-48 rounded-full bg-white/[0.07] blur-[64px]" />
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-[12.5px] font-medium text-chrome-500">Лиды в работе</p>

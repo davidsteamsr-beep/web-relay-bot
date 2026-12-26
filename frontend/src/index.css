@@ -63,33 +63,6 @@
 }
 
 @layer components {
-  /* ── Фон: жидкий хром, приглушённый до почти чёрного ───────── */
-  .app-bg {
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    overflow: hidden;
-    background: #000;
-  }
-
-  .app-bg-image {
-    position: absolute;
-    inset: 0;
-    height: 100%;
-    width: 100%;
-    object-fit: cover;
-    opacity: 0.38;
-    filter: brightness(0.55) contrast(1.05);
-  }
-
-  .app-bg-veil {
-    position: absolute;
-    inset: 0;
-    background:
-      linear-gradient(180deg, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0.82) 42%, #000 88%),
-      radial-gradient(120% 60% at 50% 0%, transparent 0%, rgba(0, 0, 0, 0.4) 100%);
-  }
-
   /* ── Поверхности ───────────────────────────────────────────── */
   .liquid-card {
     position: relative;
@@ -245,14 +218,17 @@
 
   /* ── Видео за шапкой ────────────────────────────────────────
      Чёрно-белый луп на всю ширину сверху. Лежит в фоновом слое,
-     поэтому под ним ничего не «прыгает», а поверх — затемнение. */
+     поэтому под ним ничего не «прыгает». */
   .app-header-video {
     position: fixed;
-    top: -26px;
+    top: 0;
+    margin: auto;
+    max-width: 580px;
     right: 0;
     left: 0;
     z-index: 0;
-    height: clamp(226px, 37vh, 346px);
+    height: 340px;
+    opacity: .58;
     overflow: hidden;
     background: #000;
     pointer-events: none;
@@ -266,22 +242,6 @@
     width: 100%;
     object-fit: cover;
     filter: grayscale(1) contrast(1.06) brightness(0.72);
-  }
-
-  .app-header-video__veil {
-    position: absolute;
-    inset: 0;
-    background:
-      linear-gradient(
-        180deg,
-        rgba(0, 0, 0, 0.52) 0%,
-        rgba(0, 0, 0, 0.44) 28%,
-        rgba(0, 0, 0, 0.7) 58%,
-        rgba(0, 0, 0, 0.94) 84%,
-        #000 100%
-      ),
-      linear-gradient(90deg, rgba(0, 0, 0, 0.62) 0%, rgba(0, 0, 0, 0.2) 48%, transparent 74%),
-      radial-gradient(120% 70% at 50% 0%, rgba(0, 0, 0, 0.24) 0%, transparent 72%);
   }
 
   /* Заголовки поверх видео держат контраст даже на самом ярком кадре. */

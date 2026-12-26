@@ -405,7 +405,6 @@ export function AdminLeadStats() {
       ) : data ? (
         <div className="mt-4 space-y-5">
           <div className="liquid-card relative overflow-hidden p-5">
-            <div className="pointer-events-none absolute -right-16 -top-24 h-48 w-48 rounded-full bg-[#e1e1e1]/15 blur-[64px]" />
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-[12.5px] font-medium text-chrome-500">Звонков за период</p>

@@ -17,7 +17,9 @@ def encode(source, name, quality, *args):
          '-quality', str(quality), str(output / (name + '.webp'))], cwd=root, check=True)
 
 blender('mint.py', 'coin')
-encode('art/build/frames/%02d.png', 'spin', 83, '-vf', 'format=rgba,tile=7x6', '-frames:v', '1')
+encode('art/build/frames/%02d.png', 'flight', 77, '-vf',
+       'format=rgba,scale=320:320:flags=lanczos,format=rgba,tile=7x10',
+       '-frames:v', '1', '-c:v', 'libwebp', '-compression_level', '6')
 encode('art/build/frames/41.png', 'coin', 90)
 blender('mint.py', 'icons')
 for icon in (root / 'art/build/icons').glob('*.png'):

@@ -5,6 +5,10 @@ import { RefreshCw } from "lucide-react";
 import { Button } from "../components/ui";
 
 const metal = import.meta.env.BASE_URL + "metal/";
+// 42 intro frames, then 28 independent Cycles poses for the flight.
+const FRAME = 320;
+const INTRO_MS = 1510;
+const FLIGHT_MS = 820;
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
 
 // One canvas for both the title shot and the header. Only translation and
@@ -73,7 +77,7 @@ export function GatePage({ ready, error, onRetry }: {
     still.src = metal + "coin.webp";
     const draw = (img: HTMLImageElement, frame: number) => {
       ctx?.clearRect(0,0,384,384);
-      ctx?.drawImage(img, (frame%7)*384, Math.floor(frame/7)*384,384,384,0,0,384,384);
+      ctx?.drawImage(img, (frame%7)*FRAME, Math.floor(frame/7)*FRAME,FRAME,FRAME,0,0,384,384);
     };
     const fallback = () => {
       if (disposed) return;
@@ -87,35 +91,43 @@ export function GatePage({ ready, error, onRetry }: {
       return cleanup;
     }
     const atlas = new Image();
-    atlas.src = metal + "spin.webp";
-    const timeout = window.setTimeout(() => { fallback(); disposed = true; }, 1150);
+    atlas.src = metal + "flight.webp";
+    const timeout = ready ? window.setTimeout(() => { fallback(); disposed = true; }, 1500) : undefined;
     atlas.decode().then(() => {
       if (disposed || completed.current) return;
       window.clearTimeout(timeout);
       canvas.style.background = "";
       const begin = started.current ?? performance.now();
       started.current = begin;
-      const flight = Math.max(performance.now(),begin+1510);
+      const flight = Math.max(performance.now(),begin+INTRO_MS);
       let previous = -1;
-      const spinTime = 1390;
+      const spinTime = INTRO_MS - 120;
       const animate = (now: number) => {
         const elapsed = Math.max(0,now-begin);
         const spin = clamp((elapsed - 120) / spinTime);
-        const frame = Math.min(41, Math.floor(spin * 42));
+        const t = ready ? clamp((now - flight) / FLIGHT_MS) : 0;
+        const frame = t > 0 ? 41 + Math.round(28 * t) : Math.min(41, Math.floor(spin * 42));
         if (previous !== frame) {
           draw(atlas,frame);
           previous = frame;
         }
-        const t = ready ? clamp((now-flight)/560) : 0;
-        const k = t*t*(3-2*t);
+        // Leave the hold with zero velocity. Bank outward, then coast into
+        // the live dock along a quadratic arc with a short settling tail.
+        const u = t + .22*t*(1-t);
+        const k = u*u*(3-2*u);
         const target = t > 0 ? position() : { x: 0, y: 0, size: 0 };
         const size = Math.min(innerWidth*.67,innerHeight*.42,296) * (1-.18*(1-spin)**3);
         const cx = innerWidth/2, cy = innerHeight*.44;
-        place(cx+(target.x-cx)*k + 34*Math.sin(k*Math.PI),
-          cy+(target.y-cy)*k, size+(target.size-size)*k);
+        const arc = 2*k*(1-k);
+        const rise = cy - target.y;
+        const bank = Math.sign(cx-target.x)*Math.min(96,innerWidth*.22);
+        const x = cx + (target.x-cx)*k + arc*((cx-target.x)*.5 + bank);
+        const y = cy - rise*k - arc*rise*.24;
+        const cushion = Math.sin(Math.PI*clamp((t-.72)/.28))**2;
+        place(x, y, size + (target.size-size)*k - target.size*.055*cushion);
         canvas.style.opacity = String(clamp(elapsed/145));
-        shade.style.opacity = String(1-clamp(k*1.35));
-        shade.style.setProperty("--wordmark", String(1-clamp(k*3)));
+        shade.style.opacity = String(1-clamp(k*1.18));
+        shade.style.setProperty("--wordmark", String(1-clamp(t*5)));
         if (t === 1) {
           settle();
           atlas.removeAttribute("src");

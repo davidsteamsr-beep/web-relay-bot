@@ -32,7 +32,6 @@ export function AdminMore() {
       <PageHeader title="Ещё" subtitle="Управление системой" />
 
       <div className="liquid-card relative overflow-hidden p-4">
-        <div className="pointer-events-none absolute -right-12 -top-16 h-36 w-36 rounded-full bg-white/[0.06] blur-[56px]" />
         <p className="scene-kicker">В системе</p>
         <p className="mt-2 flex items-baseline gap-1.5">
           <span className="stat-value text-[30px] leading-none">{formatNumber(users)}</span>

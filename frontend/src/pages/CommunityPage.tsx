@@ -202,8 +202,6 @@ export function CommunityPage({
       ref={sceneRef}
       className="relative mx-auto h-[100dvh] w-full max-w-[430px] overflow-hidden bg-black"
     >
-      <div className="absolute inset-0 bg-[radial-gradient(90%_50%_at_50%_30%,rgba(255,255,255,0.05),transparent_72%)]" />
-
       {OBJECTS.map((object) => (
         <ObjectSprite
           key={object.key}
@@ -228,9 +226,6 @@ export function CommunityPage({
       ))}
 
       <Connectors lines={lines} size={size} />
-
-      {/* Скрим под заголовком: держит контраст текста над металлическими объектами. */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-[5] h-[26%] bg-gradient-to-b from-black/95 via-black/60 to-transparent" />
 
       <div
         className="absolute left-5 z-20 text-[15px] font-medium tracking-[-0.01em] text-chrome-200"

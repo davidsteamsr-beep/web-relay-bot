@@ -1,7 +1,6 @@
 import { motion } from "framer-motion";
 import { Hourglass, RefreshCw } from "lucide-react";
 import { useState } from "react";
-import { Background } from "../components/Background";
 import { Button } from "../components/ui";
 import { displayName } from "../lib/format";
 import { haptic } from "../lib/telegram";
@@ -25,7 +24,6 @@ export function PendingPage() {
 
   return (
     <div className="relative flex min-h-[100dvh] flex-col items-center justify-center overflow-hidden px-6 text-center">
-      <Background />
       <motion.div
         initial={{ opacity: 0, y: 14 }}
         animate={{ opacity: 1, y: 0 }}

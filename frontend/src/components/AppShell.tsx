@@ -6,7 +6,6 @@ import { navigationForRole } from "../navigation";
 import { Link, useLocation, type Location } from "react-router-dom";
 import { displayName, greeting } from "../lib/format";
 import { useAuth } from "../store/AuthContext";
-import { Background } from "./Background";
 import { HeaderVideo } from "./HeaderVideo";
 import { TabBar } from "./TabBar";
 import { Avatar } from "./ui";
@@ -47,7 +46,6 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="relay relative min-h-[100dvh]">
-      <Background />
       <Lenses />
       <HeaderVideo />
       <motion.div

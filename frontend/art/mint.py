@@ -1,4 +1,4 @@
-"""Run in frontend with blender -b --factory-startup -P art/mint.py -- coin|icons|test."""
+"""Run in frontend with blender -b --factory-startup -P art/mint.py -- coin|flight|icons|test."""
 import bpy, sys, pathlib, math
 from math import sin, cos, pi, radians
 from mathutils import Vector
@@ -120,12 +120,28 @@ if mode!='icons':
             for j in range(-4,5):
                 a=pi*i+.113*j
                 box((1.67*cos(a),1.67*sin(a),side*.236),(.23,.045,.045),.015).rotation_euler.z=a
-    for i in (range(42) if mode=='coin' else [41,0,19]):
+    for i in (range(42) if mode=='coin' else [] if mode=='flight' else [41,0,19]):
         t=i/41
         pivot.rotation_euler=(radians(9*t+16*sin(t*pi*2)),radians(-270+259*(1-(1-t)**1.43)),radians(-14*(1-t)))
         sweep.location.x=5*cos(t*2*pi)-3.4
         aim(sweep)
         render(frames/('%02d.png'%i))
+
+    # Bank into the arc, show the reeded edge, counter-rotate and settle.
+    # Both ends use the same pose and light as the face-on hold at frame 41.
+    if mode in ('coin', 'flight'):
+        for i in range(1,29):
+            t=i/28
+            bank=sin(pi*min(t/.77,1))**2
+            settle=sin(pi*max(0,(t-.77)/.23))**2
+            pivot.rotation_euler=tuple(map(radians,(
+                9-24*bank+3*settle,
+                -11-69*bank+7*settle,
+                22*bank-8*sin(2*pi*t)*sin(pi*t)-3*settle)))
+            sweep.location.x=1.6-5.7*sin(pi*t)**2
+            sweep.location.y=1.2*sin(2*pi*t)*sin(pi*t)
+            aim(sweep)
+            render(frames/('%02d.png'%(41+i)))
 
 if mode=='icons':
     sc.cycles.samples=14

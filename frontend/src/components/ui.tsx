@@ -855,7 +855,7 @@ export function Sheet({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
             onClick={onClose}
-            className="absolute inset-0 bg-black/75 backdrop-blur-[6px]"
+            className="absolute inset-0 bg-black/85"
           />
           <motion.div
             initial={{ y: "100%" }}

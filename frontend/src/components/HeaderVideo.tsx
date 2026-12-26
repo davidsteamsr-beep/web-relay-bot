@@ -4,7 +4,7 @@ import { useAmbientVideo } from "../lib/useAmbientVideo";
 
 /**
  * Чёрно-белый луп за шапкой. Живёт в фоновом слое, поэтому контент
- * всегда выше него, а нижний край растворяется в чёрном.
+ * всегда выше него, вне шапки остаётся чистый чёрный фон.
  * Постер держится под видео: пока кадр не отрисован — видно его.
  */
 export function HeaderVideo() {
@@ -30,7 +30,6 @@ export function HeaderVideo() {
         disablePictureInPicture
         tabIndex={-1}
       />}
-      <div className="app-header-video__veil" />
     </div>
   );
 }
